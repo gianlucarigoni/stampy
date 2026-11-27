@@ -454,6 +454,7 @@ main:focus {
 }
 
 @import "components";
+@import "customer";
 
 // --- Motion: only CSS, and off when the user asks for less ---------------------------------------------------------------
 @media (prefers-reduced-motion: reduce) {

@@ -1,0 +1,555 @@
+// Customer area (F10): /scan, visit, request, stamp card, prize dialog, profile cards.
+// Specs: design-review/context/21-design-system.md §4.5, §4.6, §4.10, §6. Read only `--app-*` tokens.
+// Hover only with a precise pointer; every animation has a `prefers-reduced-motion` answer at the end of this file.
+
+// --- Type used only here -------------------------------------------------------------------------------------------------
+.t-big {
+  margin: 0;
+  font: 800 2.375rem/1 "Unbounded", system-ui, sans-serif; // 38
+  letter-spacing: -0.04em;
+  span {
+    font-size: 0.5em;
+    font-weight: 700;
+    color: var(--app-text-2);
+  }
+}
+.t-lede {
+  color: var(--app-text-2);
+}
+.public-code {
+  display: inline-flex;
+  font: 700 0.9375rem/1.2 "Unbounded", system-ui, sans-serif;
+  letter-spacing: 0.04em;
+  color: var(--app-text);
+  // The dash is drawn here, not typed: copied text stays "44EE7A5B"; the empty alternative keeps it out of screen readers.
+  span + span::before {
+    content: "-" / "";
+    margin: 0 0.12em;
+  }
+}
+.public-code-large {
+  font-size: 1.5rem; // t-code, customer
+}
+.code-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.5rem;
+  margin: 1rem 0 0;
+  font-size: 0.9375rem;
+  color: var(--app-text-2);
+}
+
+// --- Page blocks -----------------------------------------------------------------------------------------------------------
+.page-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.page-title {
+  margin: 0;
+  font-size: 1.1875rem; // t-section: one per page, the card holds the big number
+  line-height: 1.15;
+}
+.status-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.dotlive {
+  flex: none;
+  display: block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.pulse {
+  animation: app-pulse 1.4s ease-in-out infinite;
+}
+@keyframes app-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+// "+2 timbri" as the main data of the approved alert (R-7).
+.plus-line {
+  display: block;
+  font-size: 0.9375rem;
+  em {
+    margin-right: 0.125rem;
+    font: 800 1.75rem/1.1 "Unbounded", system-ui, sans-serif;
+    font-style: normal;
+    letter-spacing: -0.03em;
+    vertical-align: -2px;
+  }
+}
+
+// --- Stamp card --------------------------------------------------------------------------------------------------------------
+.stamp-card-venue {
+  margin: 0 0 0.875rem;
+  font: 700 0.9375rem/1.2 "Figtree", system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+.stamp-card-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.stamp-card-missing {
+  margin: 0.5rem 0 0;
+  font: 700 1.0625rem/1.2 "Figtree", system-ui, sans-serif;
+  color: var(--app-text-2);
+}
+.stamp-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 5), minmax(0, 4.5rem));
+  justify-content: center;
+  gap: 10px;
+  margin-top: 1rem;
+}
+.stamp-mark {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  overflow: visible;
+}
+@keyframes stamp-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes stamp-ring {
+  0% {
+    opacity: 1;
+    transform: scale(0.9);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.3);
+  }
+}
+// B18: the new stamps fill one after the other (the delay comes from the component), the ring grows once (<= 0.9 s).
+.stamp-mark.is-fresh {
+  .stamp-body,
+  .newring {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  .stamp-body {
+    animation: stamp-pop var(--app-dur-new) var(--app-ease-confetti) var(--delay, 0ms) both;
+  }
+  .newring {
+    animation: stamp-ring var(--app-dur-new) ease-out calc(var(--delay, 0ms) + 150ms) both;
+  }
+}
+
+// --- /scan -----------------------------------------------------------------------------------------------------------------------
+.scan-hero {
+  position: relative;
+  height: 200px;
+  overflow: hidden;
+  background: var(--app-stamp);
+  border: 2.5px solid var(--app-stamp-ink);
+  border-radius: 1.75rem;
+  svg {
+    display: block;
+  }
+}
+[data-bs-theme="dark"] .scan-hero {
+  border-color: transparent;
+}
+.scan-hero-chip {
+  position: absolute;
+  right: 14px;
+  bottom: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 36px;
+  padding: 0 14px;
+  font: 700 0.8125rem/1 "Figtree", system-ui, sans-serif;
+  color: #2b1408;
+  background: #fbf9f1;
+  border: 2px solid #2b1408;
+  border-radius: 99px;
+}
+.scan-title {
+  margin: 0;
+  font-size: 1.5rem;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.steps-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.step {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem 0.875rem;
+}
+.step-n {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  font: 800 0.9375rem/1 "Unbounded", system-ui, sans-serif;
+  color: var(--app-text);
+  border: 2px solid var(--app-text);
+  border-radius: 50%;
+}
+.step-current .step-n {
+  color: var(--app-action-fg);
+  background: var(--app-action);
+  border-color: var(--app-action-bd, var(--app-text));
+}
+[data-bs-theme="dark"] .step-current .step-n {
+  border-color: var(--app-action);
+}
+.step-text {
+  flex: 1;
+  min-width: 0;
+  padding-top: 0.25rem;
+  font-size: 1rem;
+  line-height: 1.35;
+  b {
+    font-weight: 600;
+  }
+}
+.step-action {
+  flex-basis: 100%;
+}
+// /scan steps: a dotted line joins the numbers.
+.steps-timeline .step {
+  position: relative;
+  flex-wrap: nowrap;
+  padding-bottom: 1.25rem;
+  &:last-child {
+    padding-bottom: 0;
+  }
+  &:not(:last-child)::before {
+    content: "";
+    position: absolute;
+    left: 15px;
+    top: 36px;
+    bottom: 4px;
+    border-left: 2.5px dotted var(--app-field);
+  }
+  .step-n {
+    color: var(--app-action-fg);
+    background: var(--app-action);
+    border-color: transparent;
+  }
+}
+.visit-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin-top: 1.125rem;
+}
+
+// --- Official Wallet badge ----------------------------------------------------------------------------------------------------
+.wallet-button {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  img {
+    display: block;
+    height: 48px;
+    width: auto;
+    max-width: 100%;
+  }
+}
+.wallet-button-center {
+  margin-inline: auto;
+}
+[data-bs-theme="dark"] .wallet-button {
+  padding: 0.5rem; // light plate: the badge's black body keeps its contrast
+  background: #fff;
+  border-radius: 0.5rem;
+}
+
+// --- Prize dialog (21 §4.6) ------------------------------------------------------------------------------------------------------
+.reward-dialog {
+  width: min(24.5rem, calc(100vw - 1.5rem));
+  max-width: none;
+  padding: 0;
+  color: var(--app-prize-fg);
+  background: transparent;
+  border: 0;
+  overflow: visible;
+  --app-ring: var(--app-ring-on-prize); // blue on pink is 2.36:1; ink is 6.14:1
+
+  &::backdrop {
+    background: var(--app-scrim);
+  }
+  &[open] {
+    animation: dialog-in var(--app-dur-dialog) var(--app-ease-state);
+  }
+}
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.reward-box {
+  position: relative;
+  padding: 126px 18px 18px; // the first 126 px are the confetti's room
+  overflow: hidden;
+  background: var(--app-prize);
+  border: 2.5px solid var(--app-prize-fg);
+  border-radius: 1.75rem;
+}
+.reward-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: 2rem;
+  padding: 0 0.75rem;
+  font: 700 0.8125rem/1 "Figtree", system-ui, sans-serif;
+  color: var(--app-prize);
+  background: var(--app-prize-fg);
+  border-radius: 99px;
+}
+.reward-title {
+  margin: 0.75rem 0 0;
+  font: 800 2.375rem/1 "Unbounded", system-ui, sans-serif;
+  letter-spacing: -0.04em;
+}
+.reward-name {
+  margin: 0.625rem 0 0;
+  font: 800 1.75rem/1.1 "Unbounded", system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+.reward-venue,
+.reward-note {
+  margin: 0.625rem 0 0;
+  font: 700 0.9375rem/1.3 "Figtree", system-ui, sans-serif;
+}
+.reward-note {
+  font-size: 1rem;
+  line-height: 1.35;
+}
+.reward-close {
+  width: 100%;
+  height: 3.625rem; // 58
+  margin-top: 1.125rem;
+  font: 700 1.0625rem/1 "Figtree", system-ui, sans-serif;
+  color: var(--app-prize);
+  background: var(--app-prize-fg);
+  border: 1.5px solid var(--app-prize-fg);
+  border-radius: 0.875rem;
+  transition: transform var(--app-dur-press) ease-out, filter var(--app-dur-press) ease-out;
+
+  &:active {
+    filter: brightness(0.9);
+    transform: scale(0.98);
+  }
+}
+.conf {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 150px;
+  i {
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    animation: confetti calc(var(--app-dur-confetti) - 300ms) var(--app-ease-confetti) var(--d, 0ms) both;
+  }
+}
+@keyframes confetti {
+  0% {
+    opacity: 0;
+    transform: translateY(-70px) scale(0.2);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+// --- Standard dialog (confirmation) -----------------------------------------------------------------------------------------------
+.confirm-dialog {
+  width: min(24rem, calc(100vw - 2rem));
+  padding: 1.25rem;
+  color: var(--app-text);
+  background: var(--app-surface);
+  border: 2px solid var(--app-border);
+  border-radius: 1.125rem;
+
+  &::backdrop {
+    background: var(--app-scrim);
+  }
+  &[open] {
+    animation: dialog-in var(--app-dur-dialog) var(--app-ease-state);
+  }
+}
+[data-bs-theme="dark"] .confirm-dialog {
+  border-color: var(--app-field); // card on scrim is 1.19:1 in dark: the border holds the shape
+}
+.confirm-body {
+  margin: 0.5rem 0 1.25rem;
+  color: var(--app-text-2);
+  > :last-child {
+    margin-bottom: 0;
+  }
+}
+.confirm-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+// --- Profile --------------------------------------------------------------------------------------------------------------------------
+.profile-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  > :first-child {
+    flex: 1 1 12rem; // under ~sm the button drops under the name instead of squeezing it (B28 point 2)
+    min-width: 0;
+  }
+}
+.profile-name {
+  margin: 0;
+  font-size: 1.1875rem;
+  overflow-wrap: anywhere;
+}
+.profile-email {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--app-text-2);
+  overflow-wrap: anywhere;
+}
+.section-title {
+  margin: 0.5rem 0 0;
+  font-size: 1.1875rem;
+}
+.brand-card {
+  --brand-ink: #fff;
+  padding: 0;
+  overflow: hidden;
+}
+.brand-card-top {
+  padding: 1rem 1rem 1.125rem;
+  color: var(--brand-ink);
+  background: var(--brand-bg);
+}
+.brand-card-id {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  img {
+    flex: none;
+    width: 2.5rem;
+    height: 2.5rem;
+    object-fit: cover;
+    background: #fff;
+    border-radius: 50%;
+  }
+  h3 {
+    margin: 0;
+    font: 700 1rem/1.2 "Figtree", system-ui, sans-serif;
+    overflow-wrap: anywhere;
+  }
+  p {
+    margin: 0;
+    font-size: 0.875rem;
+    opacity: 0.85;
+  }
+}
+.brand-card-big {
+  margin: 1rem 0 0;
+  font: 800 2.375rem/1 "Unbounded", system-ui, sans-serif;
+  letter-spacing: -0.04em;
+  span {
+    font-size: 0.5em;
+    font-weight: 700;
+    opacity: 0.85;
+  }
+}
+.brand-card-missing {
+  margin: 0.5rem 0 0;
+  font: 700 1.0625rem/1.2 "Figtree", system-ui, sans-serif;
+}
+.brand-card-dots {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 5), minmax(0, 3.5rem));
+  justify-content: center;
+  gap: 10px;
+  margin-top: 1rem;
+}
+.brand-dot {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  color: var(--brand-bg);
+  background: color-mix(in srgb, var(--brand-ink) 16%, transparent);
+  border-radius: 50%;
+  &.is-on {
+    background: var(--brand-ink);
+  }
+  svg {
+    width: 48%;
+    height: 48%;
+  }
+}
+.brand-card-bottom {
+  padding: 1rem;
+}
+.profile-card-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+// --- Reduced motion: the sober variant (D10) ------------------------------------------------------------------------------------------
+@media (prefers-reduced-motion: reduce) {
+  .pulse,
+  .reward-dialog[open],
+  .confirm-dialog[open],
+  .stamp-mark.is-fresh .stamp-body,
+  .stamp-mark.is-fresh .newring,
+  .conf i {
+    animation: none !important;
+  }
+  // The new stamp keeps a fixed, thicker ring: it is still told apart without moving.
+  .stamp-mark.is-fresh .newring {
+    stroke-width: 4.5;
+  }
+  // Sober prize: the same pink block, no confetti, no room reserved for it, no motion.
+  .conf {
+    display: none;
+  }
+  .reward-box {
+    padding-top: 22px;
+  }
+  .reward-close {
+    transition: none;
+    &:active {
+      transform: none;
+    }
+  }
+}
