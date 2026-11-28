@@ -44,6 +44,7 @@ try {
   await page.getByRole('link', { name: 'Elimina account' }).click()
   await page.getByRole('heading', { name: 'Elimina il tuo account' }).waitFor()
   check('URL is /account/delete', new URL(page.url()).pathname === '/account/delete')
+  await page.getByText('Non si può annullare.', { exact: true }).waitFor() // the page shows a skeleton until the roles are known (F9)
   check('warning says it cannot be undone', (await page.getByText('Non si può annullare.', { exact: true }).count()) === 1)
 
   await page.getByRole('button', { name: 'Continua: invia il codice' }).click()

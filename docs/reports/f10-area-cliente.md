@@ -22,7 +22,7 @@ Ridisegnare l'area del cliente sul design system dir-i: `/scan` come casa (D14),
 - **Traccia del premio:** alert rosa «Premio riscattato: <nome>» sopra l'esito, persistente (anche dopo una ricarica), come R06.
 - **Profilo:** «Modifica nome» sotto il nome quando non c'è spazio (B28 p. 2: la larghezza naturale di nome/email decide, un nome lungo spinge il bottone sotto); conferma «Nome aggiornato.» con `AppStatusLine` (resta finché non si interagisce, il focus torna al bottone); «Annulla» è un secondario a tutta larghezza. Con il nome in modifica la pagina mostra solo il form (P02) e un `h1` nascosto alla vista.
 - **Ruoli non noti:** storico e zona pericolosa sono scheletri finché `GET /venues/mine` non risponde (P06); se la richiesta dei ruoli fallisce si tratta come non-membro (il 403 del server resta il controllo vero).
-- **«Esci» con conferma (D32):** `ConfirmDialog.vue` (dialog standard), il focus iniziale va sul tasto sicuro «Resta», Esc = resta. Aggiunto in `AppLayout.vue` in modo additivo.
+- **«Esci» con conferma (D32):** F11 l'ha già fatto su `main` (`SignOutDialog`, «Resta connesso» / «Esci»). Al rebase ho preso la sua versione di `AppLayout.vue` e tolto il mio `ConfirmDialog.vue` (e i suoi stili e la demo): niente duplicati. I testi «Vuoi uscire?» / «Per rientrare dovrai accedere di nuovo.» di questo report non esistono più; valgono quelli di F11.
 - **Stile:** nuovo `styles/customer.scss` (importato con una riga da `stampy.scss`) invece di allargare `components.scss`, per ridurre i conflitti con le altre task.
 - **Rimossi** `VenueReward.vue` e `StampProgress.vue` (non più usati). `PromotionNotice.vue`: cambiata solo la variante `customer` (ora `AppAlert` info); la variante `staff` è intatta (F11).
 
@@ -32,7 +32,6 @@ Ridisegnare l'area del cliente sul design system dir-i: `/scan` come casa (D14),
 - Richiesta: «Aspettiamo la conferma dello staff», chip «In attesa» e «Scade tra N minuti/N s», «In scadenza» (calcolato dal client su `expiresAt`), «La tua card riparte da zero dopo la conferma.» (il «dopo la conferma» è marcato [V] nel design), «Richiesta approvata» + «+N timbri», «Richiesta non confermata/scaduta» + «Nessun timbro aggiunto.», «Richiesta non trovata», «Richiedi di nuovo», «card piena», «Al prossimo timbro», «ne mancano N».
 - Dialog: chip «Premio riscattato» (con N: «N premi riscattati»), titolo «PREMIO!», «Lo staff lo sa già: ti consegna il premio.», bottone «Perfetto».
 - Profilo: «Le tue card», «Non hai ancora card» + «Avvicina il telefono al tag di un locale per avere la tua prima card.», «Non siamo riusciti a caricare le tue card» + «Controlla la connessione e riprova.», titolo della sezione «Elimina l'account» (al posto di «Zona pericolosa»), «Nome aggiornato.».
-- «Esci»: titolo «Vuoi uscire?», testo «Per rientrare dovrai accedere di nuovo.», bottoni «Resta» / «Esci» («Esco…»).
 - **Non ho scritto** la frase del mockup «Cancella il tuo account e i tuoi dati.» sotto «Elimina l'account»: D18 dice di non inventare testi sull'eliminazione finché non li valida chi segue la privacy (il sistema anonimizza).
 - **Non ho mostrato** «Al decimo, un caffè in regalo.» nelle card del Profilo: `GET /api/cards/mine` (B30) non porta il nome del premio.
 
@@ -52,9 +51,9 @@ Ridisegnare l'area del cliente sul design system dir-i: `/scan` come casa (D14),
 
 ## File toccati e test
 
-- Nuovi: `components/StampMark.vue`, `StampCard.vue`, `CodeText.vue`, `GoogleWalletButton.vue`, `ScanHero.vue`, `ConfirmDialog.vue`, `BrandCard.vue`; `utils/code.ts`; `styles/customer.scss`; `e2e/customer-area.mjs`.
-- Riscritti: `views/NoVenueView.vue`, `CustomerVisitView.vue`, `CustomerRequestView.vue`, `ProfileView.vue`, `components/RewardDialog.vue`; `e2e/feedback.mjs` (solo cliente, lo staff pilotato via API: T8 risolto per le mie viste), `e2e/profile-cards.mjs` (testo e selettori nuovi, sfondo scuro esplicito: senza, la fixture copiava un locale chiaro lasciato nel DB).
-- Modifiche additive a file condivisi: `styles/stampy.scss` (una riga `@import "customer"`), `components/ui/icons.ts` (`star-fill`, `qr-code-fill`), `components/AppLayout.vue` (conferma di «Esci»), `components/PromotionNotice.vue` (solo la variante cliente), `views/dev/ComponentsDemo.vue` (sezione F10), `package.json` (`customer-area.mjs` nello script `e2e`).
+- Nuovi: `components/StampMark.vue`, `StampCard.vue`, `CodeText.vue`, `GoogleWalletButton.vue`, `ScanHero.vue`, `BrandCard.vue`; `utils/code.ts`; `styles/customer.scss`; `e2e/customer-area.mjs`.
+- Riscritti: `views/NoVenueView.vue`, `CustomerVisitView.vue`, `CustomerRequestView.vue`, `ProfileView.vue`, `components/RewardDialog.vue`; `e2e/feedback.mjs` (parte staff di F11 + parte cliente riscritta), `e2e/profile-cards.mjs` (testo e selettori nuovi, sfondo scuro esplicito: senza, la fixture copiava un locale chiaro lasciato nel DB).
+- Modifiche additive a file condivisi: `styles/stampy.scss` (una riga `@import "customer"`), `components/ui/icons.ts` (`star-fill`, `qr-code-fill`), `components/PromotionNotice.vue` (solo la variante cliente), `views/dev/ComponentsDemo.vue` (sezione F10), `package.json` (`customer-area.mjs` nello script `e2e`).
 - Rimossi: `VenueReward.vue`, `StampProgress.vue`.
 - Test backend: nessuno toccato, suite non rilanciata (nessuna modifica al backend, quindi niente `/verify`); totale prima → dopo: invariato (488).
 - Frontend: `npm run type-check` e `npm run build-only` puliti. e2e (dopo il secondo rebase, Chromium): `customer-area` 44 ✔, `feedback` 33 ✔, `profile-cards` 14 ✔ `display-name` 15 ✔, `account-delete` 16 ✔ (dopo la correzione di un selettore), `staff-input` 8 ✔, `history` 65 ✔, `email-request` 20 ✔.
@@ -63,7 +62,7 @@ Ridisegnare l'area del cliente sul design system dir-i: `/scan` come casa (D14),
 ## Modifiche proposte ai documenti
 
 ### CODEBASE.md
-Nel §6 (frontend), area cliente: «`/scan` = `NoVenueView` (gesto + 3 passi); `/v/:venueId` = `CustomerVisitView` (due passi Wallet/richiesta, ritorno da Wallet, errori con uscita); `/r/:requestId` = `CustomerRequestView` (polling 2 s, chip di scadenza, `StampCard` senza branding, timbri «nuovi» animati per `stampsAdded` solo se la pagina vede il passaggio `pending → approved`, `RewardDialog` audace con coriandoli CSS 1,5 s o sobrio con `prefers-reduced-motion`, traccia del premio); `/profile` = card per locale col branding (`BrandCard`, bottone ufficiale `GoogleWalletButton`), «Modifica nome», ruoli a scheletro. `AppLayout`: «Esci» apre `ConfirmDialog`. Stili del cliente: `styles/customer.scss`. Utility: `utils/code.ts` (`codeGroups`, `newStampCount`). e2e: `customer-area.mjs`, `feedback.mjs` (solo cliente), `profile-cards.mjs`.»
+Nel §6 (frontend), area cliente: «`/scan` = `NoVenueView` (gesto + 3 passi); `/v/:venueId` = `CustomerVisitView` (due passi Wallet/richiesta, ritorno da Wallet, errori con uscita); `/r/:requestId` = `CustomerRequestView` (polling 2 s, chip di scadenza, `StampCard` senza branding, timbri «nuovi» animati per `stampsAdded` solo se la pagina vede il passaggio `pending → approved`, `RewardDialog` audace con coriandoli CSS 1,5 s o sobrio con `prefers-reduced-motion`, traccia del premio); `/profile` = card per locale col branding (`BrandCard`, bottone ufficiale `GoogleWalletButton`), «Modifica nome», ruoli a scheletro. Stili del cliente: `styles/customer.scss`. Utility: `utils/code.ts` (`codeGroups`, `newStampCount`). e2e: `customer-area.mjs`, `feedback.mjs` (solo cliente), `profile-cards.mjs`.»
 
 ### BACKLOG.md
 - F10 (#81) → fatta; B18 (#15) → fatta (si chiude con F10).
@@ -83,8 +82,8 @@ Nel §6 (frontend), area cliente: «`/scan` = `NoVenueView` (gesto + 3 passi); `
 - Un e2e interrotto (`profile-cards.mjs` con il testo vecchio) ha lasciato due locali «E2E Chiaro» nel DB del worktree (il cleanup non è stato raggiunto) e le fixture ne copiavano il branding. Ripulito a mano nel mio DB; il test ora imposta il suo branding.
 - `e2e/profile-cards.mjs` scrive due PNG nella cartella corrente: cancellati a mano, non committati.
 - `history.mjs` dura più di 120 s: eseguito in background.
-- **`e2e/account-delete.mjs` fallisce** (0 ✔, 2 ✘): parte da `/history`, apre il menu e cerca `getByRole('link', { name: 'Profilo' })` (corrispondenza per sottostringa) e ne trova due, perché lo stato vuoto di F12 ha il link «Torna al profilo». Non è causato da F10 (non tocco lo storico né l'eliminazione): è un'interazione tra F12 e F9 già su `main`. Su conferma del proprietario l'ho corretto con `{ name: 'Profilo', exact: true }` (3 punti): ora 16 ✔.
-- `main` è avanzata due volte durante il lavoro (F12, poi F9): due rebase puliti, senza conflitti.
+- **`e2e/account-delete.mjs` fallisce** (0 ✔, 2 ✘): parte da `/history`, apre il menu e cerca `getByRole('link', { name: 'Profilo' })` (corrispondenza per sottostringa) e ne trova due, perché lo stato vuoto di F12 ha il link «Torna al profilo». Non è causato da F10 (non tocco lo storico né l'eliminazione): è un'interazione tra F12 e F9 già su `main`. Su conferma del proprietario l'ho corretto con `{ name: 'Profilo', exact: true }` (3 punti); dopo il rebase su F11 c'era anche una gara (controllo del testo «Non si può annullare.» mentre la pagina mostra lo scheletro di F9): aggiunto un `waitFor`. Ora 16 ✔ (due esecuzioni).
+- `main` è avanzata tre volte durante il lavoro (F12, F9, F11). Il terzo rebase ha avuto conflitti: `AppLayout.vue` (F11 aveva già la conferma di «Esci»: presa la sua) e `e2e/feedback.mjs` (unita: parte staff di F11 + mia parte cliente, che pilota lo staff via API).
 
 ## Cosa ho capito e cosa no
 
