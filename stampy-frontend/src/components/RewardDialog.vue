@@ -1,14 +1,29 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import AppIcon from '@/components/ui/AppIcon.vue'
 
-defineProps<{ reward: string; count: number }>()
+defineProps<{ reward: string; count: number; venueName?: string }>()
 const emit = defineEmits<{ close: [] }>()
 
-// Native <dialog>: showModal() gives the focus trap, the inert background, Esc and focus
-// return for free. It stays until the customer closes it (no backdrop click, no timeout).
+// Native <dialog>: showModal() gives the focus trap, the inert background, Esc and focus return for free. It stays
+// until the customer closes it (no backdrop click, no timeout). The prize is already redeemed in the backend when this
+// opens (D12): the staff is told by their own screen, so there is no "show this screen" line (D12).
 const dialog = ref<HTMLDialogElement | null>(null)
+const button = ref<HTMLButtonElement | null>(null)
 
-onMounted(() => dialog.value?.showModal())
+// Confetti (D10, CSS only): 22 pieces, 1.2 s + a delay up to 300 ms = 1.5 s. Position in %, so any dialog width works.
+const COLORS = ['#2b1408', '#f16417', '#ffffff', '#ffd84d']
+const confetti = Array.from({ length: 22 }, (_, i) => ({
+  left: `${4 + ((i * 37) % 92)}%`,
+  top: `${6 + ((i * 53) % 70)}px`,
+  color: COLORS[i % COLORS.length],
+  delay: `${(i * 14) % 300}ms`,
+}))
+
+onMounted(() => {
+  dialog.value?.showModal()
+  button.value?.focus()
+})
 </script>
 
 <template>
@@ -19,41 +34,18 @@ onMounted(() => dialog.value?.showModal())
     aria-describedby="reward-text"
     @close="emit('close')"
   >
-    <div class="p-4">
-      <h2 id="reward-title" class="h4">Premio sbloccato!</h2>
-      <p id="reward-text" class="mb-3">
-        {{ count > 1 ? `Hai ottenuto ${count} premi` : 'Hai ottenuto il premio' }}:
-        <strong class="d-block fs-4 text-break">{{ reward }}</strong>
-      </p>
-      <p class="text-body-secondary">Mostra questa schermata al personale.</p>
-      <form method="dialog" class="d-flex justify-content-end">
-        <button class="btn btn-primary reward-close" autofocus>Chiudi</button>
+    <div class="reward-box">
+      <div class="conf" aria-hidden="true">
+        <i v-for="(c, i) in confetti" :key="i" :style="{ left: c.left, top: c.top, background: c.color, '--d': c.delay }" />
+      </div>
+      <span class="reward-chip"><AppIcon name="seal-check-fill" :size="18" />{{ count > 1 ? `${count} premi riscattati` : 'Premio riscattato' }}</span>
+      <h2 id="reward-title" class="reward-title">PREMIO!</h2>
+      <p id="reward-text" class="reward-name">{{ reward }}</p>
+      <p v-if="venueName" class="reward-venue">{{ venueName }}</p>
+      <p class="reward-note">Lo staff lo sa già: ti consegna il premio.</p>
+      <form method="dialog">
+        <button ref="button" class="btn reward-close">Perfetto</button>
       </form>
     </div>
   </dialog>
 </template>
-
-<style scoped>
-.reward-dialog {
-  width: min(24rem, calc(100vw - 2rem));
-  padding: 0;
-  border: 2px solid var(--stampy-brand);
-  border-radius: var(--bs-border-radius-lg);
-  color: var(--bs-body-color);
-  background: var(--bs-body-bg);
-}
-
-.reward-dialog::backdrop {
-  background: rgb(0 0 0 / 0.6);
-}
-
-.reward-close {
-  min-width: 8rem;
-}
-
-@media (max-width: 400px) {
-  .reward-close {
-    width: 100%;
-  }
-}
-</style>

@@ -1,17 +1,21 @@
 <script setup lang="ts">
-import { onMounted, ref, shallowRef } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { useRouter } from 'vue-router'
 import { ApiError } from '@/api/client'
 import { getRequest, type StampRequest } from '@/api/endpoints'
+import CodeText from '@/components/CodeText.vue'
 import PromotionNotice from '@/components/PromotionNotice.vue'
 import RewardDialog from '@/components/RewardDialog.vue'
-import VenueReward from '@/components/VenueReward.vue'
-import StampProgress from '@/components/StampProgress.vue'
-import { usePolling } from '@/composables/usePolling'
-import { isRewardSeen, markRewardSeen } from '@/utils/seenStorage'
-import { readTab } from '@/utils/tabStorage'
+import StampCard from '@/components/StampCard.vue'
 import AppAlert from '@/components/ui/AppAlert.vue'
 import AppButton from '@/components/ui/AppButton.vue'
+import AppCard from '@/components/ui/AppCard.vue'
+import AppChip from '@/components/ui/AppChip.vue'
+import AppEmptyState from '@/components/ui/AppEmptyState.vue'
+import { usePolling } from '@/composables/usePolling'
+import { newStampCount } from '@/utils/code'
+import { isRewardSeen, markRewardSeen } from '@/utils/seenStorage'
+import { readTab } from '@/utils/tabStorage'
 
 const props = defineProps<{ requestId: string }>()
 
@@ -28,21 +32,38 @@ const router = useRouter()
 const screen = shallowRef<Screen>({ kind: 'loading' })
 // Reward modal: shown for an approval that redeemed a reward, until the customer closes it.
 const rewardOpen = ref(false)
+// B18: true only when this page SAW the request pass from pending to approved. Opening an already approved request
+// (a reload) shows the final card quietly: the stamps are not "new" for someone who already saw them.
+const fresh = ref(false)
+let rewardTimer: ReturnType<typeof setTimeout> | undefined
+onBeforeUnmount(() => clearTimeout(rewardTimer))
 
 // Saved by the visit page; null if this tab never went through it.
 const venueId = readTab<string>(`stampy.request.${props.requestId}`)
+
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 // This page only reads: reloading it never opens a new stamp request.
 async function refresh(): Promise<boolean> {
   try {
     const result = await getRequest(props.requestId)
+    const wasPending = screen.value.kind === 'pending'
     screen.value =
       result.status === 'pending'
         ? { kind: 'pending', balance: result }
         : { kind: 'closed', result }
+    if (result.status === 'approved' && wasPending && (result.stampsAdded ?? 0) > 0) fresh.value = true
     // Real data from the backend only. Dismissal is remembered per request (localStorage).
-    rewardOpen.value =
+    const shouldOpen =
       result.status === 'approved' && (result.rewardsRedeemed ?? 0) > 0 && !isRewardSeen(props.requestId)
+    if (!shouldOpen) {
+      rewardOpen.value = false
+    } else if (!rewardOpen.value) {
+      // Let the new stamps fill first (110 ms apart + 0.9 s), then the prize: one thing moves at a time.
+      const wait = fresh.value && !reducedMotion() ? 700 + Math.min(result.stampsAdded ?? 0, 10) * 110 : 0
+      clearTimeout(rewardTimer)
+      rewardTimer = setTimeout(() => (rewardOpen.value = true), wait)
+    }
     return result.status === 'pending'
   } catch (err) {
     // Patchy connection at the counter: keep trying. A 401 is handled by the router.
@@ -53,7 +74,7 @@ async function refresh(): Promise<boolean> {
     } else {
       screen.value = {
         kind: 'error',
-        message: err instanceof ApiError ? err.message : 'Errore interno',
+        message: err instanceof ApiError && err.status === 429 ? err.message : 'Riprova tra un attimo.',
       }
     }
     return false
@@ -74,75 +95,103 @@ async function load() {
   if (await refresh()) polling.start()
 }
 
-const stampsText = (n: number) => `+${n} ${n === 1 ? 'timbro aggiunto' : 'timbri aggiunti'}`
+// "Scade tra 4 minuti". Display only: the backend decides when a request expires, the next poll tells.
+const now = ref(Date.now())
+const clock = setInterval(() => (now.value = Date.now()), 1000)
+onBeforeUnmount(() => clearInterval(clock))
+const expiryText = computed(() => {
+  if (screen.value.kind !== 'pending') return ''
+  const left = Math.ceil((new Date(screen.value.balance.expiresAt).getTime() - now.value) / 1000)
+  if (left <= 0) return 'In scadenza'
+  if (left < 60) return `Scade tra ${left} s`
+  const minutes = Math.ceil(left / 60)
+  return `Scade tra ${minutes} ${minutes === 1 ? 'minuto' : 'minuti'}`
+})
+
+const closed = computed(() => (screen.value.kind === 'closed' ? screen.value.result : null))
+const redeemed = computed(() => closed.value?.status === 'approved' ? (closed.value.rewardsRedeemed ?? 0) : 0)
+const rewardName = (r: StampRequest) => r.reward ?? r.rewardName ?? ''
 
 onMounted(load)
 </script>
 
 <template>
-  <p v-if="screen.kind === 'loading'" class="text-body-secondary" role="status">Un momento…</p>
+  <!-- R09 loading: the title area and the card keep the size they will have. -->
+  <div v-if="screen.kind === 'loading'">
+    <AppCard aria-busy="true">
+      <p class="t-lede" role="status">Un momento…</p>
+      <div class="app-skeleton">
+        <span class="app-skeleton-line" style="width: 60%; height: 1.625rem" />
+        <span class="app-skeleton-line" style="width: 100%; height: 1.125rem" />
+      </div>
+    </AppCard>
+  </div>
 
-  <section v-else-if="screen.kind === 'pending'" class="card card-body" aria-live="polite">
-    <VenueReward
-      :venue-name="screen.balance.venueName"
-      :reward-name="screen.balance.rewardName"
-      :required="screen.balance.stampsRequired"
-    />
-    <h1 class="h4">Richiesta inviata</h1>
-    <p>Stiamo aspettando la conferma dello staff.</p>
-    <p class="text-body-secondary">La richiesta resta valida solo per pochi minuti: se scade potrai rifarla.</p>
+  <div v-else-if="screen.kind === 'pending'" class="page-stack" aria-live="polite">
+    <div class="page-stack" style="gap: 0.75rem">
+      <h1 class="page-title">Aspettiamo la conferma dello staff</h1>
+      <div class="status-row">
+        <AppChip><i class="dotlive pulse" aria-hidden="true" />In attesa</AppChip>
+        <AppChip variant="warn" icon="clock">{{ expiryText }}</AppChip>
+      </div>
+      <p class="t-lede mb-0" style="font-size: 0.9375rem">La richiesta resta valida solo per pochi minuti: se scade potrai rifarla.</p>
+    </div>
     <PromotionNotice v-if="screen.balance.promotionChanged" variant="customer" />
-    <StampProgress :count="screen.balance.stampsCount" :required="screen.balance.stampsRequired" />
-    <p class="text-body-secondary mt-3 mb-0">Codice card: <strong>{{ screen.balance.publicCode }}</strong></p>
-  </section>
+    <StampCard :count="screen.balance.stampsCount" :required="screen.balance.stampsRequired" :venue-name="screen.balance.venueName">
+      <div v-if="screen.balance.stampsCount >= screen.balance.stampsRequired" class="mt-3">
+        <AppAlert type="prize" :title="`Premio disponibile${screen.balance.rewardName ? `: ${screen.balance.rewardName}` : ''}`">
+          Il prossimo prodotto è gratis: mostra questa schermata al personale.
+        </AppAlert>
+      </div>
+      <p class="code-line">Codice card: <CodeText :code="screen.balance.publicCode" large /></p>
+    </StampCard>
+  </div>
 
-  <section v-else-if="screen.kind === 'closed'" class="card card-body" aria-live="polite">
-    <VenueReward
-      :venue-name="screen.result.venueName"
-      :reward-name="screen.result.rewardName"
-      :required="screen.result.stampsRequired"
-    />
-    <template v-if="screen.result.status === 'approved'">
-      <AppAlert type="success">
-        <h1 class="h5 mb-1">Richiesta approvata!</h1>
-        <p v-if="(screen.result.stampsAdded ?? 0) > 0" class="mb-0">
-          {{ stampsText(screen.result.stampsAdded ?? 0) }}
-        </p>
-        <p v-else-if="(screen.result.rewardsRedeemed ?? 0) > 0" class="mb-0">
-          Nessun nuovo timbro: questo prodotto era il premio.
-        </p>
+  <div v-else-if="closed && closed.status === 'approved'" class="page-stack" aria-live="polite">
+    <!-- The prize outlives its dialog: this trace stays after "Perfetto" (P-5, K-5). -->
+    <AppAlert v-if="redeemed > 0" type="prize" :title="`${redeemed > 1 ? `${redeemed} premi riscattati` : 'Premio riscattato'}${rewardName(closed) ? `: ${rewardName(closed)}` : ''}`">
+      Lo staff lo sa già: ti consegna il premio.
+    </AppAlert>
+    <AppAlert type="success" title="Richiesta approvata">
+      <span v-if="(closed.stampsAdded ?? 0) > 0" class="plus-line"><em>+{{ closed.stampsAdded }}</em> {{ closed.stampsAdded === 1 ? 'timbro' : 'timbri' }}</span>
+    </AppAlert>
+    <StampCard
+      :count="closed.stampsCount"
+      :required="closed.stampsRequired"
+      :venue-name="closed.venueName"
+      :new-count="newStampCount(closed.stampsCount, closed.stampsAdded ?? 0)"
+      :fresh="fresh"
+    >
+      <div v-if="closed.stampsCount >= closed.stampsRequired" class="mt-3">
+        <AppAlert type="prize" :title="`Premio disponibile${closed.rewardName ? `: ${closed.rewardName}` : ''}`">
+          Il prossimo timbro dà il premio.
+        </AppAlert>
+      </div>
+      <p class="code-line">Codice card: <CodeText :code="closed.publicCode" /></p>
+    </StampCard>
+    <RewardDialog v-if="rewardOpen" :reward="rewardName(closed)" :count="redeemed || 1" :venue-name="closed.venueName" @close="closeReward" />
+  </div>
+
+  <AppCard v-else-if="closed">
+    <div class="page-stack">
+      <AppAlert type="warning" :title="closed.status === 'expired' ? 'Richiesta scaduta' : 'Richiesta non confermata'">
+        Nessun timbro aggiunto.
       </AppAlert>
-      <StampProgress :count="screen.result.stampsCount" :required="screen.result.stampsRequired" />
-      <p class="text-body-secondary mt-3 mb-0">Codice card: <strong>{{ screen.result.publicCode }}</strong></p>
-      <RewardDialog
-        v-if="rewardOpen"
-        :reward="screen.result.reward ?? ''"
-        :count="screen.result.rewardsRedeemed ?? 1"
-        @close="closeReward"
-      />
-    </template>
-    <template v-else>
-      <h1 class="h4">
-        {{ screen.result.status === 'expired' ? 'Richiesta scaduta' : 'Richiesta non confermata' }}
-      </h1>
-      <p>Nessun timbro aggiunto.</p>
-      <p class="text-body-secondary">Codice card: <strong>{{ screen.result.publicCode }}</strong></p>
-      <AppButton v-if="venueId" @click="askAgain">Richiedi di nuovo</AppButton>
-      <p v-else class="text-body-secondary mb-0">
-        Avvicina di nuovo il telefono al tag del locale per fare una nuova richiesta.
-      </p>
-    </template>
-  </section>
+      <p class="code-line" style="margin: 0">Codice card: <CodeText :code="closed.publicCode" /></p>
+      <AppButton v-if="venueId" icon="arrow-clockwise" @click="askAgain">Richiedi di nuovo</AppButton>
+      <p v-else class="t-lede mb-0">Avvicina di nuovo il telefono al tag del locale per fare una nuova richiesta.</p>
+    </div>
+  </AppCard>
 
-  <section v-else-if="screen.kind === 'not-found'" class="card card-body">
-    <h1 class="h4">Richiesta non trovata</h1>
-    <p class="text-body-secondary mb-0">
-      Avvicina di nuovo il telefono al tag del locale per fare una nuova richiesta.
-    </p>
-  </section>
+  <AppEmptyState v-else-if="screen.kind === 'not-found'" title="Richiesta non trovata">
+    Avvicina di nuovo il telefono al tag del locale per fare una nuova richiesta.
+    <template #actions><AppButton :to="{ name: 'no-venue' }">Vai alla pagina iniziale</AppButton></template>
+  </AppEmptyState>
 
-  <section v-else class="card card-body">
-    <AppAlert type="error">{{ screen.message }}</AppAlert>
-    <AppButton @click="load">Riprova</AppButton>
-  </section>
+  <AppCard v-else>
+    <div class="page-stack">
+      <AppAlert type="error" title="Qualcosa non ha funzionato">{{ screen.kind === 'error' ? screen.message : '' }}</AppAlert>
+      <AppButton icon="arrow-clockwise" @click="load">Riprova</AppButton>
+    </div>
+  </AppCard>
 </template>

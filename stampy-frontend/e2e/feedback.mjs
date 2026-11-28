@@ -1,7 +1,7 @@
-// Feedback flows: staff in-card approval / rejection / reward; customer approval text and
-// reward modal (persistence, focus trap, keyboard, reload); mobile width.
+// Feedback flows: staff outcome rows (F11) and the customer's /r/:requestId (F10: approval with new stamps, B18;
+// rejection; prize dialog, trace, Esc, reduced motion). The customer part drives the staff through the API.
 //   npm run dev, then from stampy-frontend/:   node e2e/feedback.mjs
-import { APP, cardCount, check, cleanup, createFixtures, eventsOf, finish, openBrowser, openRequest, pageFor, section, setCard } from './lib.mjs'
+import { APP, cardCount, check, cleanup, createFixtures, eventsOf, finish, newUser, openBrowser, openRequest, pageFor, section, setCard } from './lib.mjs'
 
 let browser
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
@@ -62,66 +62,107 @@ try {
   check('DB: reward consumed, card at 0', cardCount(staffReward.id, fx.venueId) === 0 && (await eventsOf(reqStaffReward)) === 'redeem:1')
   check('staff page has no horizontal overflow at 390 px', !(await overflow(staff)))
 
-  // ---------------- customer ----------------
-  section('Customer: approval message (no reward)')
-  const cust = await pageFor(browser, plain.token)
-  await cust.goto(`${APP}/r/${reqPlain}`)
-  await cust.getByText('Richiesta approvata!').waitFor()
-  check('shows "+2 timbri aggiunti"', await cust.getByText('+2 timbri aggiunti').isVisible())
-  check('shows balance 2 / 5', await cust.getByText('2 / 5 timbri').isVisible())
-  check('no reward modal', !(await dialogOpen(cust)))
+  // The customer part uses its own customers and drives the staff through the API.
+  const staffCall = (requestId, action, body) =>
+    fetch(`${APP}/api/venues/${fx.venueId}/requests/${requestId}/${action}`, {
+      method: 'POST',
+      headers: { Cookie: `sid=${fx.staff.token}`, 'Content-Type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined,
+    })
+  const cPlain = newUser('c-plain'), cRejected = newUser('c-rejected'), cReward = newUser('c-reward'), cEscape = newUser('c-escape'), cReduced = newUser('c-reduced')
+  for (const c of [cReward, cEscape, cReduced]) await setCard(fx.venueId, fx.staff, c, 5)
+  section('Customer: approval seen live (B18)')
+  const cReqPlain = await openRequest(fx.venueId, cPlain)
+  const cust = await pageFor(browser, cPlain.token)
+  await cust.goto(`${APP}/r/${cReqPlain}`)
+  await cust.getByText('Aspettiamo la conferma dello staff').waitFor()
+  check('pending: "In attesa" chip and an expiry chip', (await cust.getByText('In attesa').count()) === 1 && (await cust.getByText(/Scade tra/).count()) === 1)
+  check('pending: card with 0 su 5 and the next circle highlighted', (await cust.getByText('ne mancano 5').count()) === 1)
+  check('pending: code in groups of 4, copy text without separator', /^[A-Z0-9]{4}[A-Z0-9]{4}$/.test(((await cust.locator('.public-code').first().innerText()).replace(/\s+/g, ''))))
+  check('pending: no venue branding on the request card (D16)', (await cust.locator('.brand-card').count()) === 0)
+  check('staff confirms 2 products', (await staffCall(cReqPlain, 'confirm', { stamps: 2 })).status === 200)
+  await cust.getByText('Richiesta approvata').first().waitFor({ timeout: 8000 })
+  check('shows "+2 timbri"', (await cust.locator('.plus-line').innerText()).replace(/\s+/g, ' ').includes('+2 timbri'))
+  check('one "new" stamp for each confirmed stamp', (await cust.locator('.stamp-mark.is-fresh').count()) === 2)
+  check('card says 2 su 5', await cust.getByText('ne mancano 3').isVisible())
+  check('grid is labelled "2 timbri su 5"', (await cust.getByRole('img', { name: '2 timbri su 5' }).count()) === 1)
+  check('no reward dialog', !(await dialogOpen(cust)))
+  check('DB: card at 2', cardCount(cPlain.id, fx.venueId) === 2)
+  await cust.reload()
+  await cust.getByText('Richiesta approvata').first().waitFor()
+  check('after a reload nothing is animated as new', (await cust.locator('.stamp-mark.is-fresh').count()) === 0)
 
   section('Customer: rejected request')
-  const rej = await pageFor(browser, rejected.token)
-  await rej.goto(`${APP}/r/${reqRejected}`)
-  await rej.getByText('Richiesta non confermata').waitFor()
-  check('no approval text, no modal', (await rej.getByText('Richiesta approvata').count()) === 0 && !(await dialogOpen(rej)))
+  const cReqRejected = await openRequest(fx.venueId, cRejected)
+  const rej = await pageFor(browser, cRejected.token)
+  await rej.goto(`${APP}/r/${cReqRejected}`)
+  await rej.getByText('Aspettiamo la conferma dello staff').waitFor()
+  await staffCall(cReqRejected, 'reject')
+  await rej.getByText('Richiesta non confermata').first().waitFor({ timeout: 8000 })
+  // The tab never went through /v/:venueId, so the venue is unknown: the page asks to tap the tag again (B15).
+  check('says nothing was added and how to ask again', (await rej.getByText('Nessun timbro aggiunto').count()) === 1 && (await rej.getByText(/Avvicina di nuovo il telefono/).count()) === 1)
+  check('no approval text, no dialog', (await rej.getByText('Richiesta approvata').count()) === 0 && !(await dialogOpen(rej)))
 
-  section('Customer: reward modal')
-  const reqReward = await openRequest(fx.venueId, reward)
-  const rp = await pageFor(browser, reward.token)
-  await rp.goto(`${APP}/r/${reqReward}`)
-  await rp.getByText('Richiesta inviata').waitFor()
-  await fetch(`${APP}/api/venues/${fx.venueId}/requests/${reqReward}/confirm`, {
-    method: 'POST', headers: { Cookie: `sid=${fx.staff.token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ stamps: 1 }),
-  })
+  section('Customer: prize dialog')
+  const cReqReward = await openRequest(fx.venueId, cReward)
+  const rp = await pageFor(browser, cReward.token)
+  await rp.goto(`${APP}/r/${cReqReward}`)
+  await rp.getByText('Premio disponibile').waitFor()
+  check('full card while pending: prize alert with the reward name', await rp.getByText('Premio disponibile: Caffè E2E').isVisible())
+  await staffCall(cReqReward, 'confirm', { stamps: 1 })
   await rp.getByRole('dialog').waitFor({ timeout: 8000 }) // picked up by the 2 s polling
   const dlg = rp.getByRole('dialog')
-  check('modal names the real reward', /Caffè E2E/.test(await dlg.innerText()), await dlg.innerText())
-  check('approval text shows the no-new-stamp case', await rp.getByText('Nessun nuovo timbro: questo prodotto era il premio.').isVisible())
-  check('modal is accessible (labelled)', (await dlg.getAttribute('aria-labelledby')) === 'reward-title')
-  await rp.waitForTimeout(4000)
-  check('modal persists without user action', await dialogOpen(rp))
+  const dlgText = await dlg.innerText()
+  check('dialog names the real reward and says "riscattato"', /Caffè E2E/.test(dlgText) && /riscattato/i.test(dlgText), dlgText)
+  check('dialog: "mostra questa schermata" is gone (D12)', !/mostra questa schermata/i.test(dlgText), dlgText)
+  check('dialog is labelled', (await dlg.getAttribute('aria-labelledby')) === 'reward-title')
+  check('focus starts on "Perfetto"', await rp.evaluate(() => document.activeElement?.textContent?.trim() === 'Perfetto'))
+  check('confetti are drawn (animated variant)', (await rp.locator('.conf i').count()) > 0 && (await rp.locator('.conf').evaluate((e) => getComputedStyle(e).display)) !== 'none')
+  await rp.waitForTimeout(3000)
+  check('dialog persists without user action', await dialogOpen(rp))
   const trapped = []
   for (let i = 0; i < 4; i++) { await rp.keyboard.press('Tab'); trapped.push(await rp.evaluate(() => { const a = document.activeElement; return !a || a === document.body || !!a.closest('dialog') })) }
-  check('Tab never reaches the inert page behind (dialog or browser UI only)', trapped.every(Boolean), trapped.join())
-  check('no horizontal overflow with the modal at 390 px', !(await overflow(rp)))
+  check('Tab never reaches the inert page behind', trapped.every(Boolean), trapped.join())
+  check('no horizontal overflow with the dialog at 390 px', !(await overflow(rp)))
   await rp.reload()
   await rp.getByRole('dialog').waitFor()
-  check('reload before dismissal shows the modal again', await dialogOpen(rp))
-  await rp.keyboard.press('Enter') // focus is on "Chiudi" (autofocus)
+  check('reload before dismissal shows the dialog again', await dialogOpen(rp))
+  await rp.getByRole('button', { name: 'Perfetto' }).click()
   await rp.waitForTimeout(300)
-  check('Enter on "Chiudi" closes the modal', !(await dialogOpen(rp)))
+  check('"Perfetto" closes the dialog', !(await dialogOpen(rp)))
+  check('the prize trace stays: "Premio riscattato: Caffè E2E"', await rp.getByText('Premio riscattato: Caffè E2E').isVisible())
   await rp.reload()
-  await rp.getByText('Richiesta approvata!').waitFor()
+  await rp.getByText('Richiesta approvata').first().waitFor()
   await rp.waitForTimeout(500)
-  check('reload after dismissal: no modal, approval card still there', !(await dialogOpen(rp)))
+  check('reload after dismissal: no dialog, trace and approval still there', !(await dialogOpen(rp)) && (await rp.getByText('Premio riscattato: Caffè E2E').count()) === 1)
+  check('DB: reward consumed, card at 0', cardCount(cReward.id, fx.venueId) === 0 && (await eventsOf(cReqReward)) === 'redeem:1')
 
   section('Customer: Esc closes and counts as dismissed')
-  const reqEsc = await openRequest(fx.venueId, escape)
-  await fetch(`${APP}/api/venues/${fx.venueId}/requests/${reqEsc}/confirm`, {
-    method: 'POST', headers: { Cookie: `sid=${fx.staff.token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ stamps: 1 }),
-  })
-  const ep = await pageFor(browser, escape.token)
-  await ep.goto(`${APP}/r/${reqEsc}`)
+  const cReqEsc = await openRequest(fx.venueId, cEscape)
+  await staffCall(cReqEsc, 'confirm', { stamps: 1 })
+  const ep = await pageFor(browser, cEscape.token)
+  await ep.goto(`${APP}/r/${cReqEsc}`)
   await ep.getByRole('dialog').waitFor()
   await ep.keyboard.press('Escape')
   await ep.waitForTimeout(300)
-  check('Esc closes the modal', !(await dialogOpen(ep)))
+  check('Esc closes the dialog', !(await dialogOpen(ep)))
   await ep.reload()
-  await ep.getByText('Richiesta approvata!').waitFor()
+  await ep.getByText('Richiesta approvata').first().waitFor()
   await ep.waitForTimeout(500)
   check('after Esc and reload it does not reappear', !(await dialogOpen(ep)))
+
+  section('Customer: prefers-reduced-motion = sober variant (D10)')
+  const cReqRm = await openRequest(fx.venueId, cReduced)
+  const rmCtx = await browser.newContext({ viewport: { width: 390, height: 800 }, reducedMotion: 'reduce' })
+  await rmCtx.addCookies([{ name: 'sid', value: cReduced.token, url: APP }])
+  const rm = await rmCtx.newPage()
+  await rm.goto(`${APP}/r/${cReqRm}`)
+  await rm.getByText('Premio disponibile').waitFor()
+  await staffCall(cReqRm, 'confirm', { stamps: 3 }) // reward + 2 stamps
+  await rm.getByRole('dialog').waitFor({ timeout: 8000 })
+  check('no confetti, same prize block', (await rm.locator('.conf').evaluate((e) => getComputedStyle(e).display)) === 'none' && /PREMIO/.test(await rm.getByRole('dialog').innerText()))
+  check('stamps are "new" but do not move (animation none)', (await rm.locator('.stamp-mark.is-fresh .stamp-body').first().evaluate((e) => getComputedStyle(e).animationName)) === 'none')
+  check('no horizontal overflow (reduced motion)', !(await overflow(rm)))
 } catch (e) {
   console.error('✘ unexpected error:', e.message)
   try { cleanup() } catch {}

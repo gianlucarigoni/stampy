@@ -14,7 +14,13 @@ import AppMenu from '@/components/ui/AppMenu.vue'
 import AppSkeleton from '@/components/ui/AppSkeleton.vue'
 import AppStatusChip from '@/components/ui/AppStatusChip.vue'
 import AppStatusLine from '@/components/ui/AppStatusLine.vue'
+import RewardDialog from '@/components/RewardDialog.vue'
+import StampCard from '@/components/StampCard.vue'
 import { focusFirstInvalid } from '@/utils/focus'
+
+// F10: customer area pieces. `fresh` replays the "new stamp" animation (key bump), the dialogs open on demand.
+const freshKey = ref(0)
+const rewardDemo = ref(false)
 
 const variants = ['primary', 'secondary', 'link', 'danger', 'danger-outline'] as const
 
@@ -130,6 +136,18 @@ const menuItems = [
           <p>Controlla il link, oppure avvicina di nuovo il telefono al tag.</p>
           <template #actions><AppButton variant="secondary">Vai alla pagina iniziale</AppButton></template>
         </AppEmptyState>
+      </section>
+
+      <section class="d-flex flex-column gap-3" aria-labelledby="d-stamps">
+        <h2 id="d-stamps">Card timbri e dialog (F10)</h2>
+        <StampCard :count="3" :required="10" venue-name="Nome del locale" />
+        <StampCard :key="freshKey" :count="7" :required="10" :new-count="2" fresh />
+        <AppButton variant="secondary" @click="freshKey++">Rivedi i 2 timbri nuovi</AppButton>
+        <StampCard :count="10" :required="10" />
+        <StampCard :count="0" :required="8" />
+        <StampCard :count="12" :required="40" />
+        <AppButton variant="secondary" @click="rewardDemo = true">Dialog del premio</AppButton>
+        <RewardDialog v-if="rewardDemo" reward="Caffè gratis" :count="1" venue-name="Nome del locale" @close="rewardDemo = false" />
       </section>
     </main>
   </div>
