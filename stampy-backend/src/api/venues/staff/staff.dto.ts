@@ -111,6 +111,11 @@ export class historyQueryDTO {
   @Max(MAX_STAMPS_PER_CONFIRM)
   maxStamps?: number;
 
+  // B49: solo `true` = richieste con almeno un evento `redeem` (premio). Non esiste «senza premio».
+  @IsOptional()
+  @IsIn(["true"])
+  reward?: "true";
+
   @IsOptional()
   @IsISO8601({ strict: true })
   from?: string;

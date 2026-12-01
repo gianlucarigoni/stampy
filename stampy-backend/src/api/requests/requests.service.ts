@@ -36,6 +36,8 @@ export type HistoryFilters = {
   status?: RequestStatus;
   minStamps?: number;
   maxStamps?: number;
+  // B49: `true` = solo richieste con almeno un evento `redeem`
+  reward?: "true";
   from?: string;
   to?: string;
   // pagina (B19): righe per pagina (default 25) e cursore opaco di una pagina precedente
@@ -300,6 +302,10 @@ export class RequestsService {
     if (f.status) conds.push(eq(stampRequests.status, f.status));
     if (f.minStamps !== undefined) conds.push(sql`${stamps} >= ${f.minStamps}`);
     if (f.maxStamps !== undefined) conds.push(sql`${stamps} <= ${f.maxStamps}`);
+    if (f.reward === "true") {
+      conds.push(sql`exists (select 1 from ${stampEvents} e
+        where e.request_id = ${stampRequests.id} and e.venue_id = ${stampRequests.venueId} and e.type = 'redeem')`);
+    }
     if (f.from) conds.push(sql`${stampRequests.createdAt} >= ${f.from}::timestamptz`);
     if (f.to) {
       conds.push(
