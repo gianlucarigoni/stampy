@@ -33,14 +33,28 @@ try {
   await page.waitForTimeout(3500)
   check('60 stays visible after a poll', (await input.inputValue()) === '60')
   // F11 (D26): primary buttons are never disabled. The tap sends nothing, puts the focus on the quantity field and
-  // the message ("Massimo 50.", "Minimo 1.") appears in the reserved row of the card.
+  // the message ("Massimo 50.", "Minimo 1.") appears under the buttons (F28: no reserved row).
   const confirmBtn = page.getByRole('button', { name: /^Conferma/ })
   check('Confirm is not disabled (never-disabled primary)', !(await confirmBtn.isDisabled()))
+  const rejectBtn = page.getByRole('button', { name: /^Rifiuta/ })
+  const cy = async (loc) => { const b = await loc.boundingBox(); return b.y + b.height / 2 }
+  const top = async (loc) => (await loc.boundingBox()).y
+  // F28: the field is cleared of any message first, so the buttons' position is the "no message" one.
+  await input.press('Control+A'); await input.pressSequentially('3'); await input.blur()
+  const yConfirm0 = await top(confirmBtn), yReject0 = await top(rejectBtn)
+  await input.press('Control+A'); await input.pressSequentially('60')
   let sent = 0
   page.on('request', (r) => r.url().includes('/confirm') && sent++)
   await confirmBtn.click()
   check('tapping Confirm with a bad quantity focuses the field', await input.evaluate((el) => el === document.activeElement))
   check('message "Massimo 50." is shown', await page.getByText('Massimo 50.').isVisible())
+  const msg = page.locator('.queue-msg')
+  check('F28: the message is below the buttons', (await top(msg)) > (await top(rejectBtn)))
+  check('F28: the message is announced (role=alert) and the field points at it', (await msg.getAttribute('role')) === 'alert' && (await input.getAttribute('aria-describedby')) === (await msg.getAttribute('id')))
+  check('F28: invalid message does not move Conferma / Rifiuta', Math.abs((await top(confirmBtn)) - yConfirm0) <= 1 && Math.abs((await top(rejectBtn)) - yReject0) <= 1, `${yConfirm0}/${yReject0} -> ${await top(confirmBtn)}/${await top(rejectBtn)}`)
+  const minusBtn = page.getByRole('button', { name: /in meno/ }), plusBtn = page.getByRole('button', { name: /in più/ })
+  check('F28: − and + share the input vertical centre (±1 px)', Math.abs((await cy(minusBtn)) - (await cy(input))) <= 1 && Math.abs((await cy(plusBtn)) - (await cy(input))) <= 1, `${await cy(minusBtn)}/${await cy(input)}/${await cy(plusBtn)}`)
+  check('F28: fixed label "prodotti consumati" below the input, no "premio compreso"', (await page.getByText('prodotti consumati', { exact: true }).count()) === 1 && (await page.getByText(/premio compreso/).count()) === 0)
   await input.press('Control+A')
   await input.pressSequentially('0')
   await confirmBtn.click()

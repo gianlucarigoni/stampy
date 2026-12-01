@@ -40,7 +40,7 @@ const props = defineProps<{
   state: CardState
   now: number
   isNew?: boolean
-  /** Error of the last action on this card (shown in the reserved message row). */
+  /** Error of the last action on this card (shown under the buttons, only when there is one). */
   error?: string
   /** Height the card had while pending: "Scaduta / Già gestita" keep it so nothing below moves (D25). */
   frozenHeight?: number
@@ -108,12 +108,13 @@ const expiryText = computed(() => {
   if (left <= 0) return 'scade ora'
   return left < 60 ? `scade tra ${left} s` : `scade tra ${Math.ceil(left / 60)} min`
 })
+// Shown under the buttons only when needed (no reserved row): it never moves Conferma / Rifiuta.
 const message = computed(() => {
   if (props.error) return { kind: 'error' as const, text: props.error }
   if (touched.value && quantityProblem.value) return { kind: 'problem' as const, text: quantityProblem.value }
   const n = quantity.value
   if (n !== null && n > HIGH_PRODUCTS) return { kind: 'high' as const, text: `Stai confermando ${n} prodotti.` }
-  return { kind: 'hint' as const, text: 'prodotti consumati (premio compreso)' }
+  return null
 })
 
 const undoSeconds = computed(() => (props.state.kind === 'undo' ? Math.max(0, Math.ceil((props.state.deadline - props.now) / 1000)) : 0))
@@ -215,10 +216,9 @@ defineExpose({ focusQuantity: () => input.value?.focus() })
       </div>
       <p class="mb-0 text-body-secondary">{{ item.stampsCount }} / {{ item.stampsRequired }} timbri<template v-if="full"> · card piena</template></p>
 
-      <div class="stepper" role="group" :aria-label="`Prodotti consumati per ${code}, premio compreso`">
+      <div class="stepper" role="group" :aria-label="`Prodotti consumati per ${code}`">
         <AppIconButton icon="minus" :label="`Un prodotto in meno per ${code}`" :limited="(quantity ?? MAX_PRODUCTS) <= MIN_PRODUCTS" @click="step(-1)" />
-        <div class="quantity">
-          <input
+        <input
             :id="`qty-${item.requestId}`"
             ref="input"
             class="form-control quantity-input"
@@ -228,30 +228,29 @@ defineExpose({ focusQuantity: () => input.value?.focus() })
             :min="MIN_PRODUCTS"
             :max="MAX_PRODUCTS"
             step="1"
-            :aria-label="`Numero di prodotti per ${code}`"
+            :aria-label="`Numero di prodotti consumati per ${code}`"
             :aria-invalid="touched && !!quantityProblem"
-            :aria-describedby="`qty-msg-${item.requestId}`"
+            :aria-describedby="message?.kind === 'problem' ? `qty-msg-${item.requestId}` : undefined"
             :value="inputText"
             @input="type($event.target as HTMLInputElement)"
             @change="leaveField"
             @blur="leaveField"
-          />
-          <span class="text-body-secondary">{{ quantity === 1 ? 'prodotto' : 'prodotti' }}</span>
-        </div>
+        />
         <AppIconButton icon="plus" :label="`Un prodotto in più per ${code}`" :limited="(quantity ?? MIN_PRODUCTS) >= MAX_PRODUCTS" @click="step(1)" />
+        <span class="quantity-label text-body-secondary" aria-hidden="true">prodotti consumati</span>
       </div>
-
-      <!-- Reserved row (2 lines): hint, high-quantity warning, invalid-quantity or action error take the same place. -->
-      <p :id="`qty-msg-${item.requestId}`" class="queue-msg" :class="`is-${message.kind}`" :role="message.kind === 'hint' || message.kind === 'high' ? undefined : 'alert'">
-        <AppIcon v-if="message.kind === 'error' || message.kind === 'problem'" name="warning-circle-fill" :size="18" />
-        <AppIcon v-else-if="message.kind === 'high'" name="warning-fill" :size="18" />
-        <span>{{ message.text }}</span>
-      </p>
 
       <div class="queue-actions">
         <AppButton compact icon="check" :aria-label="`Conferma ${code}`" @click="tapConfirm">Conferma</AppButton>
         <AppButton compact variant="danger-outline" :aria-label="`Rifiuta ${code}`" @click="emit('reject')">Rifiuta</AppButton>
       </div>
+
+      <!-- Only when needed, below the buttons: invalid quantity and action error are announced, the high-quantity warning is not. -->
+      <p v-if="message" :id="`qty-msg-${item.requestId}`" class="queue-msg" :class="`is-${message.kind}`" :role="message.kind === 'high' ? undefined : 'alert'">
+        <AppIcon v-if="message.kind === 'error' || message.kind === 'problem'" name="warning-circle-fill" :size="18" />
+        <AppIcon v-else name="warning-fill" :size="18" />
+        <span>{{ message.text }}</span>
+      </p>
     </template>
   </article>
 </template>
@@ -319,10 +318,15 @@ defineExpose({ focusQuantity: () => input.value?.focus() })
   display: grid;
   grid-template-columns: 2.75rem 1fr 2.75rem;
   align-items: center;
-  gap: 0.5rem;
+  column-gap: 0.5rem;
+  row-gap: 0.125rem;
 }
-.quantity {
+/* Row 2: the fixed label sits under the input only (middle column), so − and + stay centred on the input. */
+.quantity-label {
+  grid-column: 2;
+  grid-row: 2;
   text-align: center;
+  font-size: 0.875rem;
 }
 .quantity-input {
   font-family: "Unbounded", system-ui, sans-serif;
@@ -338,16 +342,11 @@ defineExpose({ focusQuantity: () => input.value?.focus() })
   -webkit-appearance: none;
   margin: 0;
 }
-.quantity span {
-  display: block;
-  font-size: 0.875rem;
-}
-/* Two lines reserved: a message appears in place of the hint and never moves the buttons below. */
+/* Below the buttons, only when present: nothing above it moves. */
 .queue-msg {
   display: flex;
   align-items: flex-start;
   gap: 0.375rem;
-  min-height: 2.5rem;
   margin: 0;
   font-size: 0.875rem;
   line-height: 1.35;
