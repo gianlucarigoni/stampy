@@ -175,11 +175,11 @@ async function confirmDeletion() {
   }
 }
 
-// Always the profile route, never `router.back()` (21 §5.3): where the customer came from may be anywhere.
+// Always the settings route (where "Elimina account" lives), never `router.back()` (21 §5.3): where the customer came from may be anywhere.
 function cancel() {
   if (busy.value) return
   removeTab(STORAGE_KEY)
-  void router.push({ name: 'profile' })
+  void router.push({ name: 'settings' })
 }
 
 // Digits only. Unlike the login, it does NOT submit by itself: this action cannot be undone.
@@ -198,7 +198,7 @@ watch(code, (value) => {
 
     <template v-else-if="blocked">
       <AppAlert type="warning" role="alert">{{ blockedMessage }}</AppAlert>
-      <AppButton variant="secondary" @click="cancel">Torna al profilo</AppButton>
+      <AppButton variant="secondary" @click="cancel">Torna alle impostazioni</AppButton>
     </template>
 
     <template v-else-if="!challengeId">
@@ -214,7 +214,7 @@ watch(code, (value) => {
       <!-- Step 1 is neutral, not red (D19): red only marks the irreversible step. -->
       <AppButton :busy="sending" busy-label="Invio…" @click="sendCode">{{ sendLabel }}</AppButton>
       <AppStatusLine v-if="waitHint" icon="clock">{{ waitHintText }}</AppStatusLine>
-      <AppButton variant="secondary" class="exit-gap" @click="cancel">Torna al profilo</AppButton>
+      <AppButton variant="secondary" class="exit-gap" @click="cancel">Torna alle impostazioni</AppButton>
     </template>
 
     <template v-else>
@@ -262,7 +262,7 @@ watch(code, (value) => {
         </AppButton>
       </form>
       <AppStatusLine v-if="waitHint" icon="clock">{{ waitHintText }}</AppStatusLine>
-      <AppButton variant="secondary" class="exit-gap" @click="cancel">Torna al profilo</AppButton>
+      <AppButton variant="secondary" class="exit-gap" @click="cancel">Torna alle impostazioni</AppButton>
     </template>
   </section>
 </template>
