@@ -42,8 +42,8 @@ const staffVenueId = computed(() => {
   return memberships.value?.some((v) => v.venueId === id) ? id : null
 })
 
-// One header for everyone: "Profilo" first (customer: history and account deletion live there; staff and
-// owners have no customer history there). Inside a venue the user belongs to, "Storico richieste" (that
+// One header for everyone: "Profilo" first (customer: the history lives there; staff and
+// owners have no customer history there); "Impostazioni" (name, account deletion) comes last before "Esci". Inside a venue the user belongs to, "Storico richieste" (that
 // venue's requests) comes right after. Switching venue is the job of the header chip (P6).
 const menuItems = computed<MenuItem[]>(() => {
   // On /name (B28 4) every link would only bounce back here until the name is saved: the menu offers just "Esci".
@@ -53,6 +53,7 @@ const menuItems = computed<MenuItem[]>(() => {
   if (venueId) {
     items.push({ label: 'Storico richieste', to: { name: 'staff-history', params: { venueId } }, name: 'staff-history', icon: 'clock-counter-clockwise' })
   }
+  items.push({ label: 'Impostazioni', to: { name: 'settings' }, name: 'settings', icon: 'gear' })
   return items
 })
 
@@ -64,18 +65,20 @@ const showBack = computed(
   () =>
     route.name === 'history' ||
     route.name === 'profile' ||
+    route.name === 'settings' ||
     route.name === 'delete-account' ||
     (route.name === 'staff-history' && !!staffVenueId.value),
 )
 let profileOrigin: string | null = null
 const stopOrigin = router.afterEach((to, from) => {
-  const inProfileArea = from.name === 'profile' || from.name === 'history' || from.name === 'delete-account'
-  if (to.name === 'profile' && !inProfileArea) profileOrigin = from.matched.length > 0 ? from.fullPath : null
+  const inProfileArea = from.name === 'profile' || from.name === 'settings' || from.name === 'history' || from.name === 'delete-account'
+  if ((to.name === 'profile' || to.name === 'settings') && !inProfileArea) profileOrigin = from.matched.length > 0 ? from.fullPath : null
 })
 onBeforeUnmount(stopOrigin)
 function goBack() {
   if (route.name === 'staff-history') router.push({ name: 'staff-queue', params: { venueId: staffVenueId.value! } })
-  else if (route.name === 'history' || route.name === 'delete-account') router.push({ name: 'profile' })
+  else if (route.name === 'history') router.push({ name: 'profile' })
+  else if (route.name === 'delete-account') router.push({ name: 'settings' })
   else router.push(profileOrigin ?? { name: 'no-venue' })
 }
 

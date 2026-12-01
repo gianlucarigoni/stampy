@@ -450,18 +450,16 @@
 // --- Profile --------------------------------------------------------------------------------------------------------------------------
 .profile-head {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem 0.75rem;
+  align-items: flex-start;
+  gap: 0.75rem;
   > :first-child {
-    flex: 1 1 auto; // its natural width decides: a long name/email pushes the button under it instead of squeezing it (B28 point 2)
+    flex: 1 1 0; // the text wraps by itself (long name/email); the pencil keeps its 44 px on the right (F17)
     min-width: 0;
-    max-width: 100%;
   }
 }
-// The link aligns with the text above it when it drops under the name (B28 point 2); its height stays 44.
-.profile-head .btn-link {
-  padding-inline: 0;
+.settings-name {
+  margin: 0 0 0.75rem;
+  overflow-wrap: anywhere;
 }
 .profile-name {
   margin: 0;

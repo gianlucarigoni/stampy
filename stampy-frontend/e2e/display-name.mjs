@@ -61,23 +61,24 @@ try {
   section('Profile: change the name')
   await page.goto(`${APP}/profile`)
   await page.getByRole('heading', { name: "Zoë D'Angelo" }).waitFor()
-  await page.getByRole('button', { name: 'Modifica nome' }).click()
+  await page.getByRole('button', { name: 'Modifica nome' }).click() // the pencil opens the modal
+  await page.getByRole('dialog', { name: 'Modifica nome' }).waitFor()
   await page.getByLabel('Il tuo nome').fill('Anna Bianchi')
-  await page.getByRole('button', { name: 'Salva' }).click()
-  await page.getByRole('heading', { name: 'Anna Bianchi' }).waitFor()
+  await page.getByRole('dialog').getByRole('button', { name: 'Salva' }).click()
+  await page.getByRole('heading', { level: 1, name: 'Anna Bianchi' }).waitFor()
   check('profile shows and saves the new name', nameOf(fresh.id) === 'Anna Bianchi', nameOf(fresh.id))
-  check('focus returns to "Modifica nome" after saving',
-    (await page.evaluate(() => document.activeElement?.textContent?.trim())) === 'Modifica nome')
+  check('modal closed and focus back on the pencil',
+    (await page.locator('dialog[open]').count()) === 0 && (await page.evaluate(() => document.activeElement?.getAttribute('aria-label'))) === 'Modifica nome')
   await page.getByRole('button', { name: 'Modifica nome' }).click()
   await page.getByLabel('Il tuo nome').fill('José राहुल शर्मा')
-  await page.getByRole('button', { name: 'Salva' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Salva' }).click()
   await page.getByRole('heading', { name: 'José राहुल शर्मा' }).waitFor()
   check('combining marks and Devanagari accepted, saved in NFC', nameOf(fresh.id) === 'José राहुल शर्मा', nameOf(fresh.id))
 
   section('User with a name: never asked')
   const other = await pageFor(browser, named.token)
   await other.goto(`${APP}/history`)
-  await other.getByRole('heading', { name: 'Le tue richieste' }).waitFor()
+  await other.getByRole('heading', { level: 1 }).waitFor()
   check('goes straight to /history', path(other) === '/history', other.url())
 } catch (e) {
   console.error(e)
