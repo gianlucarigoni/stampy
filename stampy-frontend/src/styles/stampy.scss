@@ -153,6 +153,8 @@ $latin: "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, 
 // --- Roles Bootstrap does not have: `--app-*`, one block per theme (same roles in both) ---------------------------------
 :root,
 [data-bs-theme="light"] {
+  color-scheme: light; // Bootstrap only sets `dark`: native date pickers and scrollbars follow the theme (F20)
+  accent-color: var(--app-action);
   --app-product-name: #{inspect($product-name)};
   --app-bg: #f1ede0;
   --app-surface: #fbf9f1;
@@ -195,6 +197,7 @@ $latin: "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, 
   --app-scrim: rgba(10, 6, 3, 0.72);
 }
 [data-bs-theme="dark"] {
+  color-scheme: dark; // the `:root` rule above would otherwise win over Bootstrap's own `dark`
   --app-bg: #1a1410;
   --app-surface: #251d17;
   --app-surface-2: #31261e;

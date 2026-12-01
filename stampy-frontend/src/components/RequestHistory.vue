@@ -5,9 +5,11 @@ import { ApiError } from '@/api/client'
 import type { HistoryFilters, HistoryItem, HistoryPage, RequestStatus } from '@/api/endpoints'
 import AppAlert from '@/components/ui/AppAlert.vue'
 import AppButton from '@/components/ui/AppButton.vue'
+import AppChoiceGroup from '@/components/ui/AppChoiceGroup.vue'
 import AppEmptyState from '@/components/ui/AppEmptyState.vue'
 import AppField from '@/components/ui/AppField.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
+import AppSelect from '@/components/ui/AppSelect.vue'
 import AppStatusChip from '@/components/ui/AppStatusChip.vue'
 
 // One history screen for staff (a venue's requests) and customers (their own, all venues): the page that mounts it
@@ -345,6 +347,30 @@ function detail(i: HistoryItem): { text: string; prize?: boolean }[] {
   return parts
 }
 
+// Esito chips: "Tutti" + every status. A new outcome (e.g. "Premio") is one more entry here and in STATUSES.
+const statusOptions = computed(() => [{ value: '', label: 'Tutti' }, ...STATUSES.map((s) => ({ value: s, label: STATUS_FILTER_TEXT[s] }))])
+const venueOptions = computed(() => [{ value: '', label: 'Tutti i locali' }, ...venues.value.map((v) => ({ value: v.venueId, label: v.venueName }))])
+
+// Period presets fill Dal / Al with the DEVICE's local days (same as the date fields). A preset is "on" while the two
+// fields hold exactly its range, so editing a date by hand switches it off. Tapping the one that is on clears the period.
+const dayBefore = (n: number) => {
+  const d = new Date()
+  d.setDate(d.getDate() - n)
+  return dayKey(d)
+}
+const presets = computed(() => {
+  const list = [
+    { id: 'today', label: 'Oggi', from: today, to: today },
+    { id: 'week', label: 'Ultimi 7 giorni', from: dayBefore(6), to: today },
+    { id: 'month', label: 'Questo mese', from: `${today.slice(0, 8)}01`, to: today },
+  ]
+  return list.map((p) => ({ ...p, active: form.from === p.from && form.to === p.to }))
+})
+function applyPreset(p: { from: string; to: string; active: boolean }) {
+  form.from = p.active ? '' : p.from
+  form.to = p.active ? '' : p.to
+}
+
 const countText = computed(() => (total.value === 1 ? '1 richiesta' : `${total.value} richieste`))
 const showVenueFilter = computed(() => props.audience === 'customer' && venues.value.length > 1)
 </script>
@@ -378,20 +404,8 @@ const showVenueFilter = computed(() => props.audience === 'customer' && venues.v
   </ul>
 
   <form v-show="open" id="h-panel" class="card card-body hist-panel" novalidate @submit.prevent>
-    <div class="app-field">
-      <label for="h-status" class="form-label">Esito</label>
-      <select id="h-status" v-model="form.status" class="form-select">
-        <option value="">Tutti</option>
-        <option v-for="s in STATUSES" :key="s" :value="s">{{ STATUS_FILTER_TEXT[s] }}</option>
-      </select>
-    </div>
-    <div v-if="showVenueFilter" class="app-field">
-      <label for="h-venue" class="form-label">Locale</label>
-      <select id="h-venue" v-model="form.venueId" class="form-select">
-        <option value="">Tutti i locali</option>
-        <option v-for="v in venues" :key="v.venueId" :value="v.venueId">{{ v.venueName }}</option>
-      </select>
-    </div>
+    <AppChoiceGroup v-model="form.status" legend="Esito" :options="statusOptions" />
+    <AppSelect v-if="showVenueFilter" v-model="form.venueId" id="h-venue" label="Locale" :options="venueOptions" />
     <fieldset>
       <legend class="form-label">Timbri</legend>
       <div class="hist-pair">
@@ -405,6 +419,21 @@ const showVenueFilter = computed(() => props.audience === 'customer' && venues.v
     </fieldset>
     <fieldset>
       <legend class="form-label">Periodo</legend>
+      <div class="hist-presets">
+        <AppButton
+          v-for="p in presets"
+          :key="p.id"
+          variant="secondary"
+          class="hist-preset"
+          compact
+          :block="false"
+          :icon="p.active ? 'check' : undefined"
+          :aria-pressed="p.active"
+          @click="applyPreset(p)"
+        >
+          {{ p.label }}
+        </AppButton>
+      </div>
       <div class="hist-pair">
         <AppField v-model="form.from" id="h-from" label="Dal" no-reserve type="date" :max="today" :invalid="errors.from" aria-describedby="h-period-msg" />
         <AppField v-model="form.to" id="h-to" label="Al" no-reserve type="date" :min="form.from || undefined" :max="today" :invalid="errors.to" aria-describedby="h-period-msg" />

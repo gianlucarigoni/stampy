@@ -466,6 +466,174 @@
   gap: 0.75rem;
 }
 
+// --- F20: choice chips (AppChoiceGroup), custom select (AppSelect), period presets --------------------------------------
+.app-choice-group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  legend {
+    float: none;
+    width: auto;
+    margin-bottom: 0.375rem;
+    font-size: 1rem;
+  }
+}
+.app-choice-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.app-choice {
+  position: relative;
+  display: inline-flex;
+}
+// The radio is the real control, stretched over its chip and invisible: taps and arrow keys hit it, the ring is drawn on the chip.
+.app-choice-input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  &:focus-visible {
+    outline: none;
+  }
+}
+.app-choice-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.75rem; // 44 touch target
+  padding: 0 0.875rem;
+  color: var(--app-text);
+  background: var(--app-surface);
+  border: 2px solid var(--app-field);
+  border-radius: 99px;
+  font: 700 0.9375rem/1.2 "Figtree", system-ui, sans-serif;
+  transition: background-color var(--app-dur-state) var(--app-ease-state);
+}
+.app-choice-input:checked + .app-choice-label {
+  background: var(--app-surface-2);
+  border-color: var(--app-text);
+}
+.app-choice-input:active + .app-choice-label {
+  background: var(--app-surface-2);
+}
+.app-choice-input:focus-visible + .app-choice-label {
+  outline: 3px solid var(--app-ring);
+  outline-offset: 2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .app-choice-input:not(:checked):hover + .app-choice-label {
+    background: var(--app-surface-2);
+  }
+}
+
+.app-select {
+  position: relative;
+}
+.app-select .form-label {
+  display: block;
+  margin-bottom: 0.375rem;
+  font-size: 1rem;
+}
+.app-select-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 3.25rem; // 52, like the fields
+  padding: 0.5rem 0.875rem;
+  color: var(--app-text);
+  background: var(--app-surface);
+  border: 1.5px solid var(--app-field);
+  border-radius: var(--bs-border-radius);
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.3;
+  text-align: left;
+  .app-icon {
+    flex: none;
+  }
+  &:active,
+  &[aria-expanded="true"] {
+    background: var(--app-surface-2);
+  }
+  &[aria-expanded="true"] {
+    border: 2px solid var(--app-text);
+    padding: calc(0.5rem - 0.5px) calc(0.875rem - 0.5px); // the thicker border does not move the text
+  }
+}
+.app-select-value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.app-select-list {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  margin: 0.25rem 0 0;
+  padding: 0;
+  max-height: 16rem;
+  overflow-y: auto;
+  list-style: none;
+  background: var(--app-surface);
+  border: 1.5px solid var(--app-field);
+  border-radius: var(--bs-border-radius);
+  &:focus-visible {
+    outline: none; // the active option carries the focus ring instead
+  }
+}
+.app-select-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.625rem;
+  min-height: 3rem; // 48
+  padding: 0.5rem 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  & + & {
+    border-top: 1px solid var(--app-border);
+  }
+  .app-icon {
+    flex: none;
+  }
+  &.is-selected {
+    font-weight: 700;
+    box-shadow: inset 4px 0 0 var(--app-link);
+  }
+  &.is-active {
+    background: var(--app-surface-2);
+  }
+}
+.app-select-list:focus-visible .app-select-option.is-active {
+  outline: 3px solid var(--app-ring);
+  outline-offset: -3px;
+}
+.app-select-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.hist-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+.hist-preset[aria-pressed="true"] {
+  background-color: var(--app-surface-2);
+  border: 2px solid var(--app-text);
+}
+
 .hist-body {
   position: relative;
   display: flex;
