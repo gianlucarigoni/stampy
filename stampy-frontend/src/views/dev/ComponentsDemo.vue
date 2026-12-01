@@ -6,11 +6,13 @@ import AppHeader from '@/components/AppHeader.vue'
 import AppAlert from '@/components/ui/AppAlert.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppCard from '@/components/ui/AppCard.vue'
+import AppChoiceGroup from '@/components/ui/AppChoiceGroup.vue'
 import AppChip from '@/components/ui/AppChip.vue'
 import AppEmptyState from '@/components/ui/AppEmptyState.vue'
 import AppField from '@/components/ui/AppField.vue'
 import AppIconButton from '@/components/ui/AppIconButton.vue'
 import AppMenu from '@/components/ui/AppMenu.vue'
+import AppSelect from '@/components/ui/AppSelect.vue'
 import AppSkeleton from '@/components/ui/AppSkeleton.vue'
 import AppStatusChip from '@/components/ui/AppStatusChip.vue'
 import AppStatusLine from '@/components/ui/AppStatusLine.vue'
@@ -46,6 +48,24 @@ async function tap() {
     network.value = true // the field stays neutral: the value was fine, the network was not
   }, 1200)
 }
+const choice = ref('')
+const choiceOptions = [
+  { value: '', label: 'Tutti' },
+  { value: 'approved', label: 'Approvate' },
+  { value: 'rejected', label: 'Non confermate' },
+  { value: 'expired', label: 'Scadute' },
+  { value: 'pending', label: 'In attesa' },
+]
+const venue = ref('')
+const venueOptions = [
+  { value: '', label: 'Tutti i locali' },
+  { value: 'a', label: 'Bar Aurora' },
+  { value: 'b', label: 'Pasticceria Fratelli Bianchi e Figli dal 1952, Via Giuseppe Garibaldi 128, Castelfranco Veneto' },
+  { value: 'c', label: 'Caffè Centrale' },
+  { value: 'd', label: 'Osteria del Ponte' },
+  { value: 'e', label: 'Trattoria da Mario' },
+  { value: 'f', label: 'Gelateria Nonna Rosa' },
+]
 const busyDemo = ref(false)
 const stepper = ref(1)
 const menuItems = [
@@ -96,6 +116,13 @@ const menuItems = [
           <AppField v-model="email" label="Email" type="email" :error="emailError" autocomplete="off" />
           <AppButton :busy="sending" busy-label="Invio…" @click="tap">Invia il codice</AppButton>
         </div>
+      </section>
+
+      <section class="d-flex flex-column gap-3" aria-labelledby="d-choice">
+        <h2 id="d-choice">Scelta a chip e menu (F20)</h2>
+        <AppChoiceGroup v-model="choice" legend="Esito" :options="choiceOptions" />
+        <AppSelect v-model="venue" label="Locale" :options="venueOptions" />
+        <p class="mb-0">Scelti: «{{ choice || 'Tutti' }}» · «{{ venue || 'Tutti i locali' }}»</p>
       </section>
 
       <section class="d-flex flex-column gap-3" aria-labelledby="d-alert">
