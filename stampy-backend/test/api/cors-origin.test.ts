@@ -135,3 +135,66 @@ describe("controllo di Origin sulle richieste che cambiano stato", () => {
     expect(r.status).toBe(403);
   });
 });
+
+describe("più origin ammesse (ALLOWED_ORIGINS)", () => {
+  // vitest.config.mts imposta ALLOWED_ORIGINS=http://localhost:5174 per i test.
+  const EXTRA = "http://localhost:5174";
+
+  it("l'origin extra è davvero configurata e diversa da APP_ORIGIN", () => {
+    expect(env.ALLOWED_ORIGINS).toContain(EXTRA);
+    expect(ALLOWED).not.toBe(EXTRA);
+  });
+
+  it("preflight da un'origin extra → 204 con Allow-Origin = quell'origin e Credentials true", async () => {
+    const r = await request(baseUrl, "/api/auth/email/request", {
+      method: "OPTIONS",
+      headers: { Origin: EXTRA, "Access-Control-Request-Method": "POST" },
+    });
+    expect(r.status).toBe(204);
+    expect(r.headers.get("access-control-allow-origin")).toBe(EXTRA);
+    expect(r.headers.get("access-control-allow-credentials")).toBe("true");
+  });
+
+  it("preflight da APP_ORIGIN → continua a funzionare", async () => {
+    const r = await request(baseUrl, "/api/auth/email/request", {
+      method: "OPTIONS",
+      headers: { Origin: ALLOWED, "Access-Control-Request-Method": "POST" },
+    });
+    expect(r.status).toBe(204);
+    expect(r.headers.get("access-control-allow-origin")).toBe(ALLOWED);
+  });
+
+  it("GET da un'origin extra → Allow-Origin = quell'origin, mai '*'", async () => {
+    const r = await request(baseUrl, "/api/auth/me", { headers: { Origin: EXTRA } });
+    expect(r.headers.get("access-control-allow-origin")).toBe(EXTRA);
+  });
+
+  it("POST da un'origin extra → passa (400 sul body vuoto, non 403)", async () => {
+    const r = await postRequestOtp(EXTRA);
+    expect(r.status).toBe(400);
+  });
+
+  it("POST da un'origin estranea → ancora 403, anche con le extra configurate", async () => {
+    const r = await postRequestOtp(FOREIGN);
+    expect(r.status).toBe(403);
+  });
+
+  it("POST da 'null' → ancora 403", async () => {
+    const r = await postRequestOtp("null");
+    expect(r.status).toBe(403);
+  });
+
+  it("una variante non elencata (porta diversa o https) → 403", async () => {
+    for (const o of ["http://localhost:5199", "https://localhost:5174"]) {
+      const r = await postRequestOtp(o);
+      expect(r.status, o).toBe(403);
+    }
+  });
+
+  it("il 403 non rivela nessuna delle origin ammesse", async () => {
+    const r = await postRequestOtp(FOREIGN);
+    const body = JSON.stringify(r.body);
+    expect(body).not.toContain(new URL(ALLOWED).host);
+    expect(body).not.toContain(new URL(EXTRA).host);
+  });
+});

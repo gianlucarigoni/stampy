@@ -10,6 +10,14 @@ export const envSchema = z
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
     DATABASE_URL: z.string().min(1),
     APP_ORIGIN: z.string().url().default("http://localhost:5173"),
+    // Origin extra ammesse da CORS e dal controllo di Origin (B3), separate da virgola (es. localhost
+    // e l'IP di LAN insieme in sviluppo). APP_ORIGIN resta l'unica origin canonica (tag/QR, JWT del Wallet).
+    ALLOWED_ORIGINS: z.preprocess(
+      (v) => (v === undefined || v === "" ? [] : typeof v === "string" ? v.split(",").map((o) => o.trim()).filter(Boolean) : v),
+      z
+        .array(z.string().url().transform((o) => new URL(o).origin))
+        .transform((list) => [...new Set(list)]),
+    ),
     WALLET_ISSUER_ID: z.string().regex(/^\d+$/, "..."),
     WALLET_SERVICE_ACCOUNT_EMAIL: z.string().email(),
     WALLET_SERVICE_ACCOUNT_KEY_PATH: z.string().min(1),

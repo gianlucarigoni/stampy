@@ -43,7 +43,7 @@ npm run test:watch     # Vitest in modalità watch
 ```
 
 Variabili d'ambiente (`src/config/env.ts`, zod, il processo termina se non valide):
-`PORT`, `NODE_ENV`, `DATABASE_URL`, `APP_ORIGIN` (origin del frontend), `WALLET_ISSUER_ID`,
+`PORT`, `NODE_ENV`, `DATABASE_URL`, `APP_ORIGIN` (origin del frontend), `ALLOWED_ORIGINS` (opzionale: origin extra, separate da virgola), `WALLET_ISSUER_ID`,
 `WALLET_SERVICE_ACCOUNT_EMAIL`, `WALLET_SERVICE_ACCOUNT_KEY_PATH`, `OTP_HMAC_SECRET`,
 `TRUST_PROXY` (numero di hop, default 0), `IP_RATE_LIMIT` (`on`/`off`, facoltativa),
 `OTP_PROVIDER` (`console` | `gmail` | `both`, default `console`; **in produzione solo `gmail`**: `console` e `both` loggano il codice e fanno fallire l'avvio), `GMAIL_USER` e `GMAIL_APP_PASSWORD` (password per le app; obbligatorie se il provider non è `console`, una stringa vuota vale «assente»), `GOOGLE_CLIENT_ID` (client ID OAuth di tipo Web per il login con Google, **non è un segreto**; facoltativa, una stringa vuota vale «assente»: senza, `POST /api/auth/google` risponde `503`). `envSchema` è esportato per i test.
@@ -53,7 +53,7 @@ Frontend: `VITE_GOOGLE_CLIENT_ID` in `stampy-frontend/.env.local` (ignorato da g
 
 ```text
 src/
-  app.ts                    express: trust proxy (solo se > 0), cors() ristretto ad APP_ORIGIN con credentials,
+  app.ts                    express: trust proxy (solo se > 0), cors() ristretto ad APP_ORIGIN + ALLOWED_ORIGINS con credentials,
                             morgan, cookieParser(), bodyParser.json(), /api con requireSameOrigin,
                             errorHandlers
   index.ts                  createServer + SELECT 1 prima di mettersi in ascolto
@@ -139,7 +139,7 @@ src/
       membership.middleware.ts  requireRole("owner","staff")
       ip-rate-limit.middleware.ts  express-rate-limit per IP, pass-through in sviluppo; `buildIpRateLimit(finestra, max)` costruisce i secchi: `ipAuthRateLimit` (30 / 15 min, `/auth/*`) e `ipPublicRateLimit` (60 / 15 min, `/public/*`), stessa attivazione e stesso 429 `TryLaterError`
       validation.middleware.ts  validate(dto, "body" | "query" | "params")
-      origin.middleware.ts  requireSameOrigin: su POST/PUT/PATCH/DELETE, se c'è `Origin` deve essere APP_ORIGIN, altrimenti 403 `OriginNotAllowed`; senza `Origin` passa
+      origin.middleware.ts  requireSameOrigin: su POST/PUT/PATCH/DELETE, se c'è `Origin` deve essere APP_ORIGIN o una di ALLOWED_ORIGINS, altrimenti 403 `OriginNotAllowed`; senza `Origin` passa
     stamps.ts               splitStamps(stampsRequired, currentCount, quantity), pura
     email/email-sender.ts   EmailSender, ConsoleEmailSender (vietato in produzione), createEmailSender(provider) → console | gmail | both (both: prima la console, poi Gmail); `emailSender` è creato da `OTP_PROVIDER`
     email/gmail-email-sender.ts  GmailEmailSender: SMTP `smtp.gmail.com:465` con nodemailer; se l'invio fallisce logga `[EMAIL] invio fallito: <messaggio>` (mai destinatario o codice) e rilancia
@@ -390,7 +390,7 @@ promuove uno `staff` senza `--force`.
 **Nuovo locale**: `scripts/create-venue.ts --name … --slug … --logo … --color … --stamps …
 --reward … [--banner …]` — valida con gli stessi schemi zod del backend, crea
 locale + promozione attiva in una transazione, idempotente sullo slug, stampa l'URL del tag
-(`APP_ORIGIN/v/<venueId>`). `APP_ORIGIN` è l'origin del **frontend** (sviluppo: `http://localhost:5173`): il tag deve aprire nel browser la pagina del cliente, ed è anche il campo `origins` del JWT di salvataggio nel Wallet. Riavviare il backend dopo aver cambiato `.env`. CORS e il controllo di `Origin` (B3) accettano **solo** questa origin: per provare dal telefono sulla stessa rete Wi-Fi in sviluppo, impostare `APP_ORIGIN` all'indirizzo usato dal telefono (es. `http://192.168.1.20:5173`).
+(`APP_ORIGIN/v/<venueId>`). `APP_ORIGIN` è l'origin del **frontend** (sviluppo: `http://localhost:5173`): il tag deve aprire nel browser la pagina del cliente, ed è anche il campo `origins` del JWT di salvataggio nel Wallet. Riavviare il backend dopo aver cambiato `.env`. CORS e il controllo di `Origin` (B3) accettano **solo** `APP_ORIGIN` più le origin elencate in `ALLOWED_ORIGINS` (lista separata da virgola, normalizzata, mai `*`; un valore non URL fa fallire l'avvio). Per provare insieme dal PC e dal telefono sulla stessa rete Wi-Fi in sviluppo: `APP_ORIGIN` = indirizzo usato dal telefono (es. `http://192.168.1.20:5173`, finisce nel tag/QR e nel JWT del Wallet) e `ALLOWED_ORIGINS=http://localhost:5173`. Da Windows con WSL2 in modalità `mirrored` il PC non raggiunge il proprio IP di LAN: dal PC si usa `localhost`.
 
 ## 6. Dati
 
