@@ -45,8 +45,8 @@ Separare il Profilo (sola informazione) dalle funzioni dell'account: matita 44×
 - e2e nuovi casi: matita 44×44 e Profilo senza form/eliminazione; modal (apri, errore, Esc, «Annulla», sfondo, salva, focus di ritorno, riapertura col nome salvato);
   menu cliente e staff; Impostazioni (cliente e membro); «Indietro» e «Torna alle impostazioni» da `delete-account`.
 - Backend non toccato; suite backend non rilanciata.
-- `npm run type-check` e `npm run build`: puliti. `npm run e2e` (6 script, DB e porte del worktree 5177/3004): 0 ✘ — staff-input 12, feedback 45,
-  account-delete 21, display-name 16, profile-cards 15, customer-area 79 (prima: 77 + 2 falliti in una prima stesura del test, corretta).
+- `npm run type-check` e `npm run build`: puliti. `npm run e2e` (6 script, DB e porte del worktree 5177/3004): 0 ✘ — staff-input 17, feedback 45,
+  account-delete 21, display-name 16, profile-cards 14, customer-area 79 (rieseguiti dopo il rebase su main; conteggi di staff-input e profile-cards cambiati per le task entrate in main).
 - Playwright a 360 e 390 px, chiaro e scuro, `prefers-reduced-motion: reduce`: 16 controlli ✔ (matita 44×44 a destra sulla stessa riga con nome da 60 caratteri ed email lunga,
   nessuno scroll orizzontale, modal senza animazione, Tab non esce dal modal, Esc ignorato in salvataggio) e screenshot di modal normale/errore/salvataggio,
   Impostazioni cliente e membro, menu cliente e staff.
