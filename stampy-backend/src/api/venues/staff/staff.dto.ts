@@ -126,8 +126,17 @@ export class historyQueryDTO {
   to?: string;
 }
 
+// Storico dello staff (`GET /venues/:venueId/requests/history`): i filtri comuni più `handledByMe` (B50).
+// Solo lo staff lo ha: il cliente usa `mineQueryDTO` e riceve 400 per il campo.
+export class staffHistoryQueryDTO extends historyQueryDTO {
+  // solo `true` = richieste chiuse (approvate o rifiutate) dall'utente autenticato (`resolved_by`)
+  @IsOptional()
+  @IsIn(["true"])
+  handledByMe?: "true";
+}
+
 // Storico del cliente (`GET /requests/mine`): gli stessi filtri dello staff più il locale (B34).
-// Solo il cliente lo ha: la route dello staff usa `historyQueryDTO` e rifiuta `venueId` con 400.
+// Solo il cliente lo ha: la route dello staff usa `staffHistoryQueryDTO` e rifiuta `venueId` con 400.
 export class mineQueryDTO extends historyQueryDTO {
   @IsOptional()
   @IsUUID()
