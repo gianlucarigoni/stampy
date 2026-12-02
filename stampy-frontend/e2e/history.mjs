@@ -39,8 +39,8 @@ try {
   staff.on('request', (r) => { if (r.url().includes('/requests/history')) histReqs.push(r.url()) })
   await staff.goto(`${APP}/staff/${V}`)
   await staff.getByRole('button', { name: 'Menu' }).click()
-  await staff.getByRole('link', { name: 'Storico richieste' }).click()
-  await staff.getByRole('heading', { name: 'Storico richieste', level: 1 }).waitFor()
+  await staff.getByRole('link', { name: 'Storico locale' }).click()
+  await staff.getByRole('heading', { name: 'Storico locale', level: 1 }).waitFor()
   const rowsEl = () => staff.locator('li[data-row]')
   await rowsEl().first().waitFor()
   const query = () => new URL(staff.url()).search
