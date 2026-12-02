@@ -15,7 +15,8 @@ STATUS="${2:?Todo | In Progress | Done}"
 
 PROJECT_ID=$(gh project view "$PROJECT" --owner "$OWNER" --format json -q .id)
 FIELDS=$(gh project field-list "$PROJECT" --owner "$OWNER" --format json)
-ITEMS=$(gh project item-list "$PROJECT" --owner "$OWNER" --limit 200 --format json)
+# Il JSON completo (con i corpi delle issue) supera 128 KB: un singolo argomento di python non può (E2BIG). Tengo solo id e numero.
+ITEMS=$(gh project item-list "$PROJECT" --owner "$OWNER" --limit 200 --format json --jq '{items: [.items[] | {id, content: {number: .content.number}}]}')
 
 read -r FIELD_ID OPTION_ID ITEM_ID < <(python3 -I - "$ISSUE" "$STATUS" "$FIELDS" "$ITEMS" <<'PY'
 import json, sys
