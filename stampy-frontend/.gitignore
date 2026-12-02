@@ -32,6 +32,9 @@ coverage
 /cypress/videos/
 /cypress/screenshots/
 
+# e2e screenshots (default of shotsDir() in e2e/lib.mjs)
+/e2e/shots/
+
 # Vitest
 __screenshots__/
 
