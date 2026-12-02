@@ -1,6 +1,7 @@
 // F12 · shared history (RequestHistory.vue): staff and customer. Rows grouped by day, status chips, named reward,
 // live filters in the URL, active-filter chips, per-field errors, "Carica altri" (cursor pagination), venue filter
 // (customer only), empty states (two causes), skeleton, error with "Riprova".
+// F21: the Timbri fieldset exists only with Esito "Approvate"; leaving it clears values, chip and error.
 // F20 → F33: Esito and Locale are AppSelect (listbox); period shortcuts are text links; date fields, same stroke on every control.
 //   npm run dev, then from stampy-frontend/:   E2E_APP_URL=http://localhost:<port> node e2e/history.mjs
 import { APP, check, cleanup, createFixtures, createVenue, finish, openBrowser, pageFor, section, seedRequests } from './lib.mjs'
@@ -75,7 +76,7 @@ try {
 
   section('Staff: filters, chips, URL')
   await toggle.click()
-  check('toggle opens the panel; legends Timbri / Periodo', (await toggle.getAttribute('aria-expanded')) === 'true' && (await staff.locator('legend', { hasText: 'Timbri' }).count()) === 1 && (await staff.locator('legend', { hasText: 'Periodo' }).count()) === 1)
+  check('toggle opens the panel; legend Periodo, no Timbri with Esito "Tutti" (F21)', (await toggle.getAttribute('aria-expanded')) === 'true' && (await staff.locator('legend', { hasText: 'Timbri' }).count()) === 0 && (await staff.locator('legend', { hasText: 'Periodo' }).count()) === 1)
   histReqs.length = 0
   await pick(staff, 'Approvate'); await settle()
   check('status → URL ?status=approved, 1 request, first page again', query() === '?status=approved' && histReqs.length === 1 && !/cursor/.test(histReqs[0]), `${query()} ${histReqs.length}`)
@@ -92,11 +93,13 @@ try {
   check('minStamps 10 → empty state with two-cause text "Nessun risultato"', (await staff.getByRole('heading', { name: 'Nessun risultato' }).count()) === 1)
   await staff.getByRole('button', { name: 'Azzera filtri' }).click(); await settle()
   check('"Azzera filtri" in the card → empty query, rows again', query() === '' && (await rowsEl().count()) === 25)
+  await pick(staff, 'Approvate')
   await staff.locator('#h-min').fill('3'); await staff.locator('#h-max').fill('3'); await settle()
   check('stamps 3..3 → chip "Timbri: da 3 a 3"', (await staff.locator('.hist-chip', { hasText: 'Timbri: da 3 a 3' }).count()) === 1, query())
   await x.count() // keep reference alive
   await staff.getByRole('button', { name: 'Rimuovi filtro: Timbri: da 3 a 3' }).click(); await settle()
-  check('removing the chip clears both fields and the URL', query() === '' && (await staff.locator('#h-min').inputValue()) === '' && (await staff.locator('#h-max').inputValue()) === '')
+  check('removing the chip clears both fields and the URL (Esito stays)', query() === '?status=approved' && (await staff.locator('#h-min').inputValue()) === '' && (await staff.locator('#h-max').inputValue()) === '')
+  await pick(staff, 'Tutti'); await settle()
   await pick(staff, 'Approvate'); await settle()
   await staff.goBack(); await settle()
   check('Back restores the previous filters', query() === '' && (await statusVal(staff)) === 'Tutti', query())
@@ -183,6 +186,7 @@ try {
   await reset.click(); await settle()
 
   section('Staff: invalid filters (error next to the field)')
+  await pick(staff, 'Approvate'); await settle()
   histReqs.length = 0
   const urlBefore = staff.url()
   await staff.locator('#h-min').fill('5'); await staff.locator('#h-max').fill('2'); await settle()
@@ -207,6 +211,39 @@ try {
   check('valid range → error gone, "to" sent as the local end of day', (await staff.locator('#h-period-msg').count()) === 0 && query() === `?from=${yest}&to=${today}` && /to=/.test(histReqs.at(-1) ?? ''), histReqs.at(-1))
   check('chips "Dal …" and "Al …"', (await staff.locator('.hist-chip', { hasText: /^Dal / }).count()) === 1 && (await staff.locator('.hist-chip', { hasText: /^Al / }).count()) === 1)
   await reset.click(); await settle()
+
+  section('F21: Timbri only with Esito "Approvate"')
+  const stampsSet = () => staff.locator('#h-panel legend', { hasText: 'Timbri' })
+  check('"Tutti" → no Timbri fieldset in the DOM (no #h-min / #h-max)', (await statusVal(staff)) === 'Tutti' && (await stampsSet().count()) === 0 && (await staff.locator('#h-min, #h-max').count()) === 0)
+  for (const other of ['Non confermate', 'Scadute', 'In attesa']) {
+    await pick(staff, other); await settle()
+    check(`"${other}" → no Timbri fieldset`, (await stampsSet().count()) === 0 && (await staff.locator('#h-min').count()) === 0)
+  }
+  await pick(staff, 'Approvate'); await settle()
+  check('"Approvate" → Timbri fieldset with Min and Max', (await stampsSet().count()) === 1 && (await staff.locator('#h-min').count()) === 1 && (await staff.locator('#h-max').count()) === 1)
+  check('no orphan aria-describedby while there is no Timbri message', (await staff.locator('#h-min').getAttribute('aria-describedby')) === null && (await staff.locator('#h-max').getAttribute('aria-describedby')) === null && (await staff.locator('#h-stamps-msg').count()) === 0)
+  await staff.locator('#h-min').fill('2'); await settle()
+  check('Min 2 → ?status=approved&minStamps=2 and chip "Timbri: almeno 2"', query() === '?status=approved&minStamps=2' && (await staff.locator('.hist-chip', { hasText: 'Timbri: almeno 2' }).count()) === 1, query())
+  histReqs.length = 0
+  await pick(staff, 'Scadute'); await settle()
+  check('→ "Scadute": field, chip and value gone; URL and request without minStamps', (await staff.locator('#h-min').count()) === 0 && (await staff.locator('.hist-chip', { hasText: /^Timbri/ }).count()) === 0 && query() === '?status=expired' && histReqs.length === 1 && !/minStamps|maxStamps/.test(histReqs[0]), `${query()} ${histReqs.join(' ')}`)
+  check('no error message shown on the way out', (await staff.getByRole('alert').count()) === 0 && (await staff.getByRole('heading', { name: 'Correggi i filtri' }).count()) === 0)
+  await pick(staff, 'Approvate'); await settle()
+  check('back to "Approvate" → Min is empty', (await staff.locator('#h-min').inputValue()) === '' && query() === '?status=approved', query())
+  await staff.locator('#h-min').fill('5'); await staff.locator('#h-max').fill('2'); await settle()
+  check('Min > Max → Timbri error (described by #h-stamps-msg)', (await staff.locator('#h-stamps-msg').count()) === 1 && (await staff.locator('#h-min').getAttribute('aria-describedby')) === 'h-stamps-msg')
+  histReqs.length = 0
+  await pick(staff, 'In attesa'); await settle()
+  check('→ "In attesa" clears the Timbri error: no message, the list is back, request without stamps', (await staff.locator('#h-stamps-msg').count()) === 0 && (await staff.getByRole('heading', { name: 'Correggi i filtri' }).count()) === 0 && query() === '?status=pending' && histReqs.length === 1 && !/minStamps|maxStamps/.test(histReqs[0]), `${query()} ${histReqs.join(' ')}`)
+  histReqs.length = 0
+  await staff.goto(`${APP}/staff/${V}/history?status=expired&minStamps=2&maxStamps=4`)
+  await staff.waitForTimeout(1200)
+  check('URL with Timbri + incompatible Esito (reload) → request without minStamps/maxStamps, no Timbri chip, "Filtri · 1"', histReqs.length >= 1 && histReqs.every((u) => !/minStamps|maxStamps/.test(u)) && (await staff.locator('.hist-chip', { hasText: /^Timbri/ }).count()) === 0 && /Filtri · 1/.test(await staff.getByRole('button', { name: /^Filtri/ }).innerText()), histReqs.join(' '))
+  histReqs.length = 0
+  await staff.goto(`${APP}/staff/${V}/history?minStamps=2`)
+  await staff.waitForTimeout(1200)
+  check('URL with Timbri and no Esito ("Tutti") → request without minStamps, no chip', histReqs.length >= 1 && histReqs.every((u) => !/minStamps/.test(u)) && (await staff.locator('.hist-chip').count()) === 0, histReqs.join(' '))
+  await staff.getByRole('button', { name: /^Filtri/ }).click() // a reload collapses the panel: reopen it for the next steps
 
   section('Staff: stale responses, deep link, malformed query, errors')
   let n = 0
