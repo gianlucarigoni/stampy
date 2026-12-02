@@ -1,7 +1,7 @@
 // Feedback flows: staff outcome rows (F11) and the customer's /r/:requestId (F10: approval with new stamps, B18;
 // rejection; prize dialog, trace, Esc, reduced motion). The customer part drives the staff through the API.
 //   npm run dev, then from stampy-frontend/:   node e2e/feedback.mjs
-import { APP, cardCount, check, cleanup, createFixtures, eventsOf, finish, newUser, openBrowser, openRequest, pageFor, section, setCard } from './lib.mjs'
+import { APP, cardCount, check, cleanup, createFixtures, eventsOf, finish, newUser, openBrowser, openRequest, pageFor, queueAnchorScenario, section, setCard } from './lib.mjs'
 
 let browser
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
@@ -61,6 +61,9 @@ try {
   check('approved/rejected rows survive the polls', (await staff.locator('article .alert-success').count()) === 2 && (await staff.locator('article .alert-warning').count()) === 1, `${await staff.locator('article .alert-success').count()}/${await staff.locator('article .alert-warning').count()}`)
   check('DB: reward consumed, card at 0', cardCount(staffReward.id, fx.venueId) === 0 && (await eventsOf(reqStaffReward)) === 'redeem:1')
   check('staff page has no horizontal overflow at 390 px', !(await overflow(staff)))
+
+  section('Staff: expired / handled card is a small amber alert, the watched card does not move (F29)')
+  await queueAnchorScenario(browser, { width: 390, height: 800, scheme: 'light' })
 
   // The customer part uses its own customers and drives the staff through the API.
   const staffCall = (requestId, action, body) =>

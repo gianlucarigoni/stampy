@@ -23,7 +23,8 @@ export const UNDO_MS = 4000
 //   undo     -> "Annulla" for 4 s: the API call has NOT been made yet (D27: UI only, no backend undo)
 //   sending  -> the call is in flight
 //   done     -> quiet row with the outcome (never disappears by itself, "Chiudi")
-//   closed   -> "Scaduta" / "Già gestita": the card stays, same height, until "Chiudi" (D25)
+//   closed   -> "Scaduta" / "Già gestita": a small amber alert that stays until "Chiudi" (D25, F29; the view keeps
+//               the card staff is looking at still on screen, useScrollAnchor)
 // The quantity lives here: it survives the 3 s polling because the component is never re-created for the same request.
 import { computed, ref } from 'vue'
 import type { QueueItem } from '@/api/endpoints'
@@ -32,7 +33,6 @@ import AppButton from '@/components/ui/AppButton.vue'
 import AppChip from '@/components/ui/AppChip.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import AppIconButton from '@/components/ui/AppIconButton.vue'
-import AppStatusChip from '@/components/ui/AppStatusChip.vue'
 import { formatTime, sinceText } from '@/utils/format'
 
 const props = defineProps<{
@@ -42,8 +42,6 @@ const props = defineProps<{
   isNew?: boolean
   /** Error of the last action on this card (shown under the buttons, only when there is one). */
   error?: string
-  /** Height the card had while pending: "Scaduta / Già gestita" keep it so nothing below moves (D25). */
-  frozenHeight?: number
 }>()
 const emit = defineEmits<{ confirm: [products: number]; reject: []; undo: []; close: [] }>()
 
@@ -141,7 +139,6 @@ defineExpose({ focusQuantity: () => input.value?.focus() })
     :id="`card-${item.requestId}`"
     class="queue-card card"
     :class="{ 'is-new': isNew && state.kind === 'pending' }"
-    :style="state.kind === 'closed' && frozenHeight ? { minHeight: `${frozenHeight}px` } : undefined"
   >
     <!-- Quiet row: the outcome stays until "Chiudi". The reward name is in the confirm answer, not in the queue (D29). -->
     <template v-if="state.kind === 'done'">
@@ -184,17 +181,19 @@ defineExpose({ focusQuantity: () => input.value?.focus() })
       <p class="queue-sending mb-0" role="status"><span class="spin" aria-hidden="true" /> Invio…</p>
     </template>
 
-    <!-- Expired or handled elsewhere: the card stays selectable and as tall as before. -->
-    <template v-else-if="state.kind === 'closed' && closedText">
-      <div class="queue-meta">
-        <AppStatusChip :status="state.reason === 'expired' ? 'expired' : 'pending'">{{ closedText.chip }}</AppStatusChip>
-        <span class="queue-time">{{ formatTime(item.createdAt) }}</span>
-      </div>
-      <p class="queue-code-row mb-0"><span class="queue-code" :aria-label="`Codice ${code}`"><span v-for="p in codeParts" :key="p">{{ p }}</span></span></p>
-      <p v-if="customer" class="queue-name mb-0">{{ customer }}</p>
-      <p class="mb-0">{{ closedText.text }}</p>
-      <AppButton compact variant="secondary" class="mt-auto" :aria-label="`Chiudi ${code}`" @click="emit('close')">Chiudi</AppButton>
-    </template>
+    <!-- Expired or handled elsewhere: a small amber alert, like the outcome rows, until "Chiudi" (F29). -->
+    <AppAlert
+      v-else-if="state.kind === 'closed' && closedText"
+      type="warning"
+      :title="closedText.chip"
+      dismissible
+      :dismiss-label="`Chiudi ${code}`"
+      class="mb-0"
+      @dismiss="emit('close')"
+    >
+      <span class="queue-code-sm">{{ code }}</span> · {{ formatTime(item.createdAt) }}<template v-if="customer"> · {{ customer }}</template>
+      <p class="mt-1 mb-0">{{ closedText.text }}</p>
+    </AppAlert>
 
     <template v-else>
       <div class="queue-meta">
@@ -261,7 +260,7 @@ defineExpose({ focusQuantity: () => input.value?.focus() })
   flex-direction: column;
   gap: 0.75rem;
   padding: 0.75rem;
-  overflow-anchor: auto;
+  overflow-anchor: none; /* the view keeps the watched card in place (useScrollAnchor), not the browser */
 }
 .queue-meta {
   display: flex;

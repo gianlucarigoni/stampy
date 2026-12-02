@@ -2,7 +2,7 @@
 // npm run dev, then from stampy-frontend/:   E2E_APP_URL=http://localhost:<web port> node e2e/t6d.mjs
 // Screenshots go to E2E_SHOTS (default: the OS temp dir).
 import { tmpdir } from 'node:os'
-import { APP, psql as sql, cardCount, check, cleanup, createFixtures, eventsOf, finish, newUser, openBrowser, openRequest, pageFor, section, setCard } from './lib.mjs'
+import { APP, psql as sql, cardCount, check, cleanup, createFixtures, eventsOf, finish, newUser, openBrowser, openRequest, pageFor, queueAnchorScenario, section, setCard } from './lib.mjs'
 
 const SHOTS = process.env.E2E_SHOTS ?? tmpdir()
 const api = (path, token, method = 'GET', body) =>
@@ -110,16 +110,16 @@ try {
   check('no Unicode glyphs ✔ ⚠ in the page', !/[✔⚠]/.test(await staff.locator('main').innerText()))
   check('no toast', (await staff.locator('.toast-stack').count()) === 0)
 
-  section('7. Colleague handled it: "Già gestita", same height, selectable code')
+  section('7. Colleague handled it: "Già gestita" as a small amber alert, selectable code (F29)')
   const r4 = await openRequest(V, c4); const code4 = await codeOf(r4)
   await appear(code4)
   const h4 = (await art(code4).boundingBox()).height
   await api(`/venues/${V}/requests/${r4}/confirm`, fx.staff.token, 'POST', { stamps: 1 }) // "the colleague"
   await art(code4).getByText('Già gestita', { exact: true }).waitFor({ timeout: 6000 })
   const h4b = (await art(code4).boundingBox()).height
-  check(`card keeps its height (${h4} → ${h4b})`, Math.abs(h4 - h4b) <= 1)
-  check('no Conferma on it, "Chiudi" present', (await confirmOf(code4).count()) === 0 && (await art(code4).getByRole('button', { name: /^Chiudi/ }).count()) === 1)
-  check('code is still there, selectable', (await art(code4).locator('.queue-code').evaluate((el) => getComputedStyle(el).userSelect)) !== 'none')
+  check(`card shrinks to a small alert (${h4} → ${h4b}), no frozen height`, h4b < h4 / 2 && (await art(code4).locator('.alert-warning').count()) === 1)
+  check('no Conferma on it, "Chiudi <code>" present', (await confirmOf(code4).count()) === 0 && (await art(code4).getByRole('button', { name: `Chiudi ${code4}` }).count()) === 1)
+  check('code is still there, selectable', (await art(code4).locator('.queue-code-sm').evaluate((el) => getComputedStyle(el).userSelect)) !== 'none')
   // 409 with `reason`: the colleague confirms inside our undo window
   const r5 = await openRequest(V, c5); const code5 = await codeOf(r5)
   await appear(code5)
@@ -153,7 +153,8 @@ try {
   await confirmOf(code9).click()
   sql(`UPDATE stamp_requests SET expires_at = now() - interval '1 second' WHERE id='${r9}'`)
   await art(code9).getByText('Scaduta', { exact: true }).waitFor({ timeout: 9000 })
-  check('409 reason=expired → chip "Scaduta"', true)
+  check('409 reason=expired → alert "Scaduta"', (await art(code9).locator('.alert-warning').count()) === 1)
+  check('"Scaduta" text: "Il cliente può rifare la richiesta."', (await art(code9).getByText('Il cliente può rifare la richiesta.').count()) === 1)
   check('DB card unchanged', cardCount(c9.id, V) === 0)
   const r10 = await openRequest(V, c10); const code10 = await codeOf(r10)
   await appear(code10)
@@ -165,6 +166,9 @@ try {
   check('"Chiudi tutti" with 2+ closed cards', (await staff.getByRole('button', { name: 'Chiudi tutti' }).count()) === 1)
   await staff.getByRole('button', { name: 'Chiudi tutti' }).click()
   check('"Chiudi tutti" clears the closed rows', (await art(code9).count()) === 0 && (await art(code10).count()) === 0)
+
+  section('10b. The watched card does not move (F29): 360 and 390 px, light and dark')
+  for (const width of [360, 390]) for (const scheme of ['light', 'dark']) await queueAnchorScenario(browser, { width, scheme })
 
   section('11. Authorization (same page for a foreign and a missing venue)')
   const br = sql(`SELECT branding FROM venues WHERE branding <> '{}'::jsonb LIMIT 1`)

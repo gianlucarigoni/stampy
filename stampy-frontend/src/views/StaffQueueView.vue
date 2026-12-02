@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
 import { ApiError } from '@/api/client'
 import { confirmRequest, getQueue, rejectRequest, type QueueItem } from '@/api/endpoints'
 import QueueCard, { UNDO_MS, type CardState, type ClosedReason } from '@/components/QueueCard.vue'
@@ -9,6 +9,7 @@ import AppChip from '@/components/ui/AppChip.vue'
 import AppEmptyState from '@/components/ui/AppEmptyState.vue'
 import AppSkeleton from '@/components/ui/AppSkeleton.vue'
 import { usePolling } from '@/composables/usePolling'
+import { useScrollAnchor } from '@/composables/useScrollAnchor'
 import { formatTime, sinceText } from '@/utils/format'
 
 const props = defineProps<{ venueId: string }>()
@@ -29,7 +30,6 @@ const order = ref<string[]>([])
 const items = shallowRef<Record<string, QueueItem>>({})
 const states = reactive<Record<string, CardState>>({})
 const errors = reactive<Record<string, string>>({})
-const heights = reactive<Record<string, number>>({}) // height of the pending card, kept by "Scaduta / Già gestita"
 const newAt = reactive<Record<string, number>>({}) // ids shown as "Nuova"
 const unseenNew = ref(0)
 const scrolled = ref(false)
@@ -44,11 +44,22 @@ const now = ref(Date.now())
 let clock: ReturnType<typeof setInterval> | undefined
 let ticks = 0
 
-const heightOf = (id: string) => document.getElementById(`card-${id}`)?.offsetHeight ?? 0
+// A card that changes height above the one staff is looking at must not move it (F29: replaces the frozen height).
+const list = ref<HTMLElement | null>(null)
+const bar = ref<HTMLElement | null>(null)
+useScrollAnchor(list, '.queue-card')
+
+/** New cards whose start (code, name) ended above the visible area: the scroll was compensated to keep the watched card still. */
+function countHidden(ids: string[]) {
+  const limit = bar.value?.getBoundingClientRect().bottom ?? 0
+  return ids.filter((id) => {
+    const r = document.getElementById(`card-${id}`)?.getBoundingClientRect()
+    return !!r && r.top < limit
+  }).length
+}
 
 /** Request that left the server's queue without us acting on it: expired, or handled by a colleague. */
 function markGone(id: string) {
-  heights[id] = heightOf(id)
   const item = items.value[id]
   // Indicative guess from the device clock: only the 409 `reason` is authoritative.
   const reason: ClosedReason = item && new Date(item.expiresAt).getTime() <= Date.now() + 5000 ? 'expired' : 'handled'
@@ -68,7 +79,6 @@ async function refresh(): Promise<boolean> {
       order.value = [...fresh.map((r) => r.requestId), ...order.value]
       if (!first) {
         tapGuardUntil = Date.now() + TAP_GUARD_MS
-        if (scrolled.value) unseenNew.value += fresh.length
         for (const r of fresh) {
           newAt[r.requestId] = Date.now()
           setTimeout(() => delete newAt[r.requestId], NEW_MS)
@@ -79,6 +89,12 @@ async function refresh(): Promise<boolean> {
     requests.value = list
     pollError.value = ''
     lastUpdate.value = Date.now()
+    if (fresh.length > 0 && !first) {
+      // After the render: the new cards are on top, and stay above the screen when the scroll kept the watched card still.
+      await nextTick()
+      unseenNew.value += countHidden(fresh.map((r) => r.requestId))
+      onScroll()
+    }
     return true
   } catch (err) {
     // Any "this venue is not yours" answer looks the same (same 404 for a foreign and a missing venue).
@@ -96,7 +112,6 @@ const polling = usePolling(refresh, POLL_MS)
 function request(item: QueueItem, action: 'confirm' | 'reject', count = 1) {
   const id = item.requestId
   if (Date.now() < tapGuardUntil || states[id]) return
-  heights[id] = heightOf(id)
   delete errors[id]
   const call = () =>
     action === 'confirm'
@@ -164,7 +179,6 @@ function undo(id: string) {
 function close(id: string) {
   delete states[id]
   delete errors[id]
-  delete heights[id]
   delete newAt[id]
   order.value = order.value.filter((x) => x !== id)
   const { [id]: _gone, ...rest } = items.value
@@ -227,7 +241,7 @@ onMounted(async () => {
 
   <template v-else>
     <!-- Sticky: counter, connection banner and "new requests" stay in view while staff scrolls. -->
-    <div class="queue-bar">
+    <div ref="bar" class="queue-bar">
       <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
         <h1 class="h2 mb-0">Richieste</h1>
         <AppChip v-if="requests" variant="neutral" icon="clock">
@@ -255,7 +269,7 @@ onMounted(async () => {
 
       <AppButton v-if="closable.length >= 2" compact variant="secondary" class="mb-3" @click="closeAll">Chiudi tutti</AppButton>
 
-      <div class="queue-list">
+      <div ref="list" class="queue-list">
         <QueueCard
           v-for="id in order"
           :key="id"
@@ -264,7 +278,6 @@ onMounted(async () => {
           :now="now"
           :is-new="id in newAt"
           :error="errors[id]"
-          :frozen-height="heights[id]"
           @confirm="(n) => request(items[id]!, 'confirm', n)"
           @reject="request(items[id]!, 'reject')"
           @undo="undo(id)"
@@ -289,7 +302,7 @@ onMounted(async () => {
 .queue-list {
   display: grid;
   gap: 1rem;
-  overflow-anchor: auto;
+  overflow-anchor: none; /* useScrollAnchor keeps the watched card still, the same on every browser */
 }
 .queue-empty {
   margin-bottom: 1rem;
