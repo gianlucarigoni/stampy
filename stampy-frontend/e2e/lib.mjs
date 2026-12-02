@@ -178,3 +178,105 @@ export async function finish(browser) {
   console.log(`\nTOTAL: ✔ ${ok}  ✘ ${ko}`)
   process.exit(ko === 0 ? 0 : 1)
 }
+
+/**
+ * F29: closed card = small amber alert, and the card staff is looking at does not move when cards above it change.
+ * Own venue and staff member (so the other sections keep their venue counts), 5 pending cards (the 5th, oldest, only
+ * keeps enough page below the screen so the browser never has to clamp the scroll). Newest on top: #1 #2 #3 #4 #5.
+ * The 3rd is scrolled to the middle of the screen; then:
+ *   #1 and #2 handled by a colleague, #1 closed, a new request on top → the 3rd's top does not move (±1 px);
+ *   a tap held on #4's Conferma while the list changes still lands on #4;
+ *   the 3rd itself expires → it turns into the alert in place (same top), the cards below go up.
+ */
+let anchorRuns = 0
+export async function queueAnchorScenario(browser, { width, height = 760, scheme = 'light', label = `${width}/${scheme}` }) {
+  const tag = `anchor${++anchorRuns}`
+  const venueId = createVenue('E2E anchor')
+  const staff = newUser(`${tag}-staff`)
+  psql(`INSERT INTO venue_members (user_id, venue_id, role) VALUES ('${staff.id}','${venueId}','staff')`)
+  const api = (path, method = 'GET', body) =>
+    fetch(`${APP}/api${path}`, { method, headers: { Cookie: `sid=${staff.token}`, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined })
+  const queue = async () => (await (await api(`/venues/${venueId}/requests`)).json()).requests
+  const ids = []
+  for (let i = 0; i < 5; i++) ids.unshift(await openRequest(venueId, newUser(`${tag}-${i}`))) // newest first
+  const codes = Object.fromEntries((await queue()).map((q) => [q.requestId, q.publicCode]))
+
+  const ctx = await browser.newContext({ viewport: { width, height }, colorScheme: scheme })
+  await ctx.addCookies([{ name: 'sid', value: staff.token, url: APP }])
+  const p = await ctx.newPage()
+  await p.goto(`${APP}/staff/${venueId}`)
+  const card = (id) => p.locator(`#card-${id}`)
+  for (const id of ids) await card(id).waitFor()
+  const top = async (id) => (await card(id).boundingBox()).y
+  const still = (before, after, what) => check(`${label}: ${what}: the 3rd card does not move (${before.toFixed(1)} → ${after.toFixed(1)})`, Math.abs(after - before) <= 1)
+  const watched = ids[2]
+  // The 3rd card in the middle of the screen.
+  await card(watched).evaluate((el) => { const r = el.getBoundingClientRect(); window.scrollBy({ top: r.top + r.height / 2 - window.innerHeight / 2, behavior: 'instant' }) }) // the app scrolls smoothly by default
+  await p.waitForTimeout(450) // > the 300 ms tap guard
+  const pendingHeight = (await card(ids[0]).boundingBox()).height
+  let y = await top(watched)
+
+  await api(`/venues/${venueId}/requests/${ids[0]}/confirm`, 'POST', { stamps: 1 }) // a colleague
+  await card(ids[0]).getByText('Già gestita', { exact: true }).waitFor({ timeout: 8000 })
+  still(y, await top(watched), '#1 becomes "Già gestita"')
+  const alert = card(ids[0]).locator('.alert-warning')
+  const closedHeight = (await card(ids[0]).boundingBox()).height
+  check(`${label}: closed card is a small amber alert (${pendingHeight} → ${closedHeight} px)`, (await alert.count()) === 1 && closedHeight < pendingHeight / 2)
+  const alertText = await alert.innerText()
+  check(`${label}: alert shows code, time, name and the text`, alertText.includes(codes[ids[0]]) && /\d{2}:\d{2}/.test(alertText) && alertText.includes('E2E') && alertText.includes("Un collega l'ha già"), alertText)
+  const closeBtn = card(ids[0]).getByRole('button', { name: `Chiudi ${codes[ids[0]]}` })
+  const cb = await closeBtn.boundingBox()
+  check(`${label}: "Chiudi" ≥ 44 px (${cb.width}×${cb.height})`, cb.width >= 44 && cb.height >= 44)
+  check(`${label}: no Conferma on the closed card`, (await card(ids[0]).getByRole('button', { name: /^Conferma/ }).count()) === 0)
+  check(`${label}: no frozen height left on the card`, (await card(ids[0]).evaluate((el) => el.style.minHeight)) === '')
+
+  y = await top(watched)
+  await api(`/venues/${venueId}/requests/${ids[1]}/reject`, 'POST')
+  await card(ids[1]).getByText('Già gestita', { exact: true }).waitFor({ timeout: 8000 })
+  still(y, await top(watched), '#2 becomes "Già gestita"')
+
+  y = await top(watched)
+  await closeBtn.evaluate((b) => b.click()) // the card is above the screen: a script click, no scrolling into view
+  await card(ids[0]).waitFor({ state: 'detached' })
+  still(y, await top(watched), '"Chiudi" on #1')
+
+  y = await top(watched)
+  const fresh = await openRequest(venueId, newUser(`${tag}-new`))
+  await card(fresh).waitFor({ state: 'attached', timeout: 8000 })
+  still(y, await top(watched), 'a new request arrives on top')
+  await p.getByRole('button', { name: /^↑ 1 nuova$/ }).waitFor({ timeout: 2000 }).catch(() => {})
+  check(`${label}: "↑ 1 nuova" shown for the new card above the screen`, (await p.getByRole('button', { name: /^↑ 1 nuova$/ }).count()) === 1)
+
+  // A tap already started on #4's Conferma: the list changes under the finger, the tap still lands on #4.
+  const conf4 = card(ids[3]).getByRole('button', { name: /^Conferma/ })
+  await conf4.scrollIntoViewIfNeeded()
+  await p.waitForTimeout(450)
+  const box = await conf4.boundingBox()
+  await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await p.mouse.down()
+  await api(`/venues/${venueId}/requests/${fresh}/reject`, 'POST') // the new card above becomes "Già gestita"
+  await card(fresh).getByText('Già gestita', { exact: true }).waitFor({ timeout: 8000 })
+  const moved = (await conf4.boundingBox()).y - box.y
+  await p.waitForTimeout(450)
+  await p.mouse.up()
+  check(`${label}: held tap: #4's Conferma stays under the finger (${moved.toFixed(1)} px)`, Math.abs(moved) <= 1)
+  check(`${label}: the tap lands on #4 ("Confermo 1 prodotto")`, (await card(ids[3]).getByText(/^Confermo 1 prodotto/).count()) === 1)
+  check(`${label}: no other card took the tap`, (await p.getByText(/^Confermo|^Rifiuto la richiesta/).count()) === 1)
+  await card(ids[3]).getByRole('button', { name: /^Annulla/ }).click()
+
+  // The watched card itself expires: it turns into the alert in place, the cards below go up.
+  await card(watched).evaluate((el) => { const r = el.getBoundingClientRect(); window.scrollBy({ top: r.top + r.height / 2 - window.innerHeight / 2, behavior: 'instant' }) }) // the app scrolls smoothly by default
+  await p.waitForTimeout(450)
+  y = await top(watched)
+  const below = await top(ids[3])
+  psql(`UPDATE stamp_requests SET expires_at = now() - interval '1 second' WHERE id='${watched}'`)
+  await card(watched).locator('.alert-warning').waitFor({ timeout: 8000 })
+  still(y, await top(watched), 'it expires itself (transforms in place)')
+  const belowAfter = await top(ids[3])
+  check(`${label}: the cards below go up (${below.toFixed(0)} → ${belowAfter.toFixed(0)})`, belowAfter < below - 50)
+  check(`${label}: no horizontal scroll`, !(await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)))
+  const shots = process.env.E2E_SHOTS
+  if (shots) await p.screenshot({ path: `${shots}/queue-anchor-${width}-${scheme}.png` })
+  await ctx.close()
+  for (const q of await queue()) await api(`/venues/${venueId}/requests/${q.requestId}/reject`, 'POST') // leave nothing pending
+}

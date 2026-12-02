@@ -8,7 +8,10 @@ import type { IconName } from './icons'
 
 export type AlertType = 'error' | 'warning' | 'success' | 'info' | 'prize'
 
-const props = withDefaults(defineProps<{ type: AlertType; title?: string; dismissible?: boolean; role?: string; announce?: boolean }>(), { dismissible: false, announce: true })
+const props = withDefaults(
+  defineProps<{ type: AlertType; title?: string; dismissible?: boolean; role?: string; announce?: boolean; dismissLabel?: string }>(),
+  { dismissible: false, announce: true, dismissLabel: 'Chiudi avviso' },
+)
 defineEmits<{ dismiss: [] }>()
 
 const meta: Record<AlertType, { cls: string; icon: IconName; role: string }> = {
@@ -28,6 +31,6 @@ const m = computed(() => meta[props.type])
       <b v-if="title" class="app-alert-title">{{ title }}</b>
       <slot />
     </div>
-    <AppIconButton v-if="dismissible" icon="x" label="Chiudi avviso" class="app-alert-close" @click="$emit('dismiss')" />
+    <AppIconButton v-if="dismissible" icon="x" :label="dismissLabel" class="app-alert-close" @click="$emit('dismiss')" />
   </div>
 </template>
