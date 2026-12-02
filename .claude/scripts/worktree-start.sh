@@ -52,7 +52,7 @@ trap cleanup_on_error ERR
 
 git -C "$MAIN_ROOT" worktree add -q -b "$BRANCH" "$WT_DIR" main
 
-# .env del backend: copia dell'originale con porta, origin e database del worktree.
+# .env del backend: copia dell'originale con porta, origin, database e OTP_PROVIDER del worktree.
 # Mai stampare questo file: contiene segreti.
 python3 -I - "$MAIN_ROOT/stampy-backend/.env" "$WT_DIR/stampy-backend/.env" "$API_PORT" "http://localhost:$WEB_PORT" "$DB" <<'PY'
 import re, sys
@@ -63,7 +63,8 @@ if not base:
     sys.exit("DATABASE_URL mancante in stampy-backend/.env")
 # Cambia solo il nome del database (ultimo segmento del path), tenendo credenziali e query.
 url = re.sub(r"/[^/?]+(\?.*)?$", lambda m: "/" + db + (m.group(1) or ""), base)
-over = {"PORT": port, "APP_ORIGIN": origin, "DATABASE_URL": url}
+# OTP_PROVIDER=console: dal worktree (npm run dev, e2e) non parte mai un'email vera (C19).
+over = {"PORT": port, "APP_ORIGIN": origin, "DATABASE_URL": url, "OTP_PROVIDER": "console"}
 seen, out = set(), []
 for line in lines:
     k = line.split("=", 1)[0].strip()
