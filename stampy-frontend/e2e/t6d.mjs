@@ -99,7 +99,7 @@ try {
   await setCard(V, fx.staff, c3, 5)
   const r2 = await openRequest(V, c2); const code2 = await codeOf(r2)
   const r3 = await openRequest(V, c3); const code3 = await codeOf(r3)
-  await art(code2).waitFor(); await art(code3).waitFor()
+  await appear(code2); await appear(code3) // not just waitFor: a tap inside the 300 ms guard is ignored on purpose
   const full = await art(code3).innerText()
   check('full card shows "Premio" and "Consegna: premio" (no reward name in the queue)', /Premio/.test(full) && /Consegna: premio/.test(full) && !/Caffè E2E/.test(full), full)
   await art(code2).getByRole('spinbutton').fill('3')
@@ -191,6 +191,7 @@ try {
   const two = await pageFor(browser, fx.staff.token)
   await two.goto(`${APP}/staff`)
   await two.getByRole('heading', { name: 'I tuoi locali' }).waitFor()
+  await two.locator('a.app-card-link').nth(1).waitFor() // the heading is there before the list has loaded
   check('picker with 2 venues', (await two.locator('a.app-card-link').count()) === 2)
   await two.locator('a.app-card-link', { hasText: 'E2E second' }).click()
   await two.waitForURL(`**/staff/${otherId}`)

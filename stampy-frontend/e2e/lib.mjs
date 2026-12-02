@@ -211,7 +211,7 @@ export async function queueAnchorScenario(browser, { width, height = 760, scheme
   const still = (before, after, what) => check(`${label}: ${what}: the 3rd card does not move (${before.toFixed(1)} → ${after.toFixed(1)})`, Math.abs(after - before) <= 1)
   const watched = ids[2]
   // The 3rd card in the middle of the screen.
-  await card(watched).evaluate((el) => { const r = el.getBoundingClientRect(); window.scrollBy(0, r.top + r.height / 2 - window.innerHeight / 2) })
+  await card(watched).evaluate((el) => { const r = el.getBoundingClientRect(); window.scrollBy({ top: r.top + r.height / 2 - window.innerHeight / 2, behavior: 'instant' }) }) // the app scrolls smoothly by default
   await p.waitForTimeout(450) // > the 300 ms tap guard
   const pendingHeight = (await card(ids[0]).boundingBox()).height
   let y = await top(watched)
@@ -265,7 +265,7 @@ export async function queueAnchorScenario(browser, { width, height = 760, scheme
   await card(ids[3]).getByRole('button', { name: /^Annulla/ }).click()
 
   // The watched card itself expires: it turns into the alert in place, the cards below go up.
-  await card(watched).evaluate((el) => { const r = el.getBoundingClientRect(); window.scrollBy(0, r.top + r.height / 2 - window.innerHeight / 2) })
+  await card(watched).evaluate((el) => { const r = el.getBoundingClientRect(); window.scrollBy({ top: r.top + r.height / 2 - window.innerHeight / 2, behavior: 'instant' }) }) // the app scrolls smoothly by default
   await p.waitForTimeout(450)
   y = await top(watched)
   const below = await top(ids[3])
