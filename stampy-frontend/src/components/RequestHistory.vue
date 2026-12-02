@@ -40,6 +40,13 @@ const STATUS_FILTER_TEXT: Record<RequestStatus, string> = {
 type Filters = { status: string; venueId: string; minStamps: string; maxStamps: string; from: string; to: string }
 const EMPTY: Filters = { status: '', venueId: '', minStamps: '', maxStamps: '', from: '', to: '' }
 const KEYS = Object.keys(EMPTY) as (keyof Filters)[]
+// Only approved requests have stamps (the others sum to NULL: `minStamps` would match nothing). The Timbri filter exists
+// only for these outcomes; the "Premio" outcome (F22) will be one more value here.
+const statusHasStamps = (status: string) => status === 'approved'
+/** Drops the Timbri filter when the outcome has no stamps: form, applied filters and the query never carry it then. */
+function normalize(f: Filters): Filters {
+  return statusHasStamps(f.status) ? f : { ...f, minStamps: '', maxStamps: '' }
+}
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 // The URL query string is the source of truth; the form mirrors it (and writes back, debounced).
@@ -87,7 +94,7 @@ function parseQuery(q: LocationQuery): Filters {
   if (props.fetchVenues && UUID.test(one('venueId'))) f.venueId = one('venueId') // the staff route has no venue filter
   for (const k of ['minStamps', 'maxStamps'] as const) if (whole(one(k)) !== null) f[k] = String(whole(one(k)))
   for (const k of ['from', 'to'] as const) if (isDay(one(k))) f[k] = one(k)
-  return f
+  return normalize(f) // e.g. a reload of ?status=expired&minStamps=2: the stamps part is dropped before any request
 }
 
 const toQuery = (f: Filters) => Object.fromEntries(KEYS.filter((k) => f[k] !== '').map((k) => [k, f[k]]))
@@ -135,14 +142,17 @@ function dayEnd(value: string) {
   const [y, m, d] = value.split('-').map(Number)
   return new Date(y!, m! - 1, d! + 1, 0, 0, 0, -1).toISOString()
 }
-const toApi = (f: Filters): HistoryFilters => ({
-  status: (f.status || undefined) as RequestStatus | undefined,
-  venueId: f.venueId || undefined,
-  minStamps: f.minStamps === '' ? undefined : Number(f.minStamps),
-  maxStamps: f.maxStamps === '' ? undefined : Number(f.maxStamps),
-  from: f.from === '' ? undefined : dayStart(f.from),
-  to: f.to === '' ? undefined : dayEnd(f.to),
-})
+const toApi = (raw: Filters): HistoryFilters => {
+  const f = normalize(raw)
+  return {
+    status: (f.status || undefined) as RequestStatus | undefined,
+    venueId: f.venueId || undefined,
+    minStamps: f.minStamps === '' ? undefined : Number(f.minStamps),
+    maxStamps: f.maxStamps === '' ? undefined : Number(f.maxStamps),
+    from: f.from === '' ? undefined : dayStart(f.from),
+    to: f.to === '' ? undefined : dayEnd(f.to),
+  }
+}
 
 let appliedFilters: Filters = { ...EMPTY } // the filters of the rows on screen: "Carica altri" reuses them
 const now = ref(new Date())
@@ -244,6 +254,17 @@ watch(
     }, DEBOUNCE_MS)
   },
   { deep: true },
+)
+
+// Leaving "Approvate": the Timbri fields go away, so do their values and their error (no message, the field is gone).
+watch(
+  () => form.status,
+  (status) => {
+    if (statusHasStamps(status)) return
+    form.minStamps = ''
+    form.maxStamps = ''
+    errors.value = { ...errors.value, stamps: '', minStamps: false, maxStamps: false }
+  },
 )
 
 onMounted(async () => {
@@ -405,11 +426,11 @@ const showVenueFilter = computed(() => props.audience === 'customer' && venues.v
   <form v-show="open" id="h-panel" class="card card-body hist-panel" novalidate @submit.prevent>
     <AppSelect v-model="form.status" id="h-status" label="Esito" :options="statusOptions" />
     <AppSelect v-if="showVenueFilter" v-model="form.venueId" id="h-venue" label="Locale" :options="venueOptions" />
-    <fieldset>
+    <fieldset v-if="statusHasStamps(form.status)">
       <legend class="form-label">Timbri</legend>
       <div class="hist-pair">
-        <AppField v-model="form.minStamps" id="h-min" label="Min" no-reserve type="text" inputmode="numeric" autocomplete="off" :invalid="errors.minStamps" aria-describedby="h-stamps-msg" />
-        <AppField v-model="form.maxStamps" id="h-max" label="Max" no-reserve type="text" inputmode="numeric" autocomplete="off" :invalid="errors.maxStamps" aria-describedby="h-stamps-msg" />
+        <AppField v-model="form.minStamps" id="h-min" label="Min" no-reserve type="text" inputmode="numeric" autocomplete="off" :invalid="errors.minStamps" :aria-describedby="errors.stamps ? 'h-stamps-msg' : undefined" />
+        <AppField v-model="form.maxStamps" id="h-max" label="Max" no-reserve type="text" inputmode="numeric" autocomplete="off" :invalid="errors.maxStamps" :aria-describedby="errors.stamps ? 'h-stamps-msg' : undefined" />
       </div>
       <div v-if="errors.stamps" id="h-stamps-msg" class="app-field-msg is-error">
         <AppIcon name="warning-circle-fill" :size="18" />
