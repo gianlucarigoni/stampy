@@ -16,41 +16,49 @@
 | R04-dark | Cliente | Tablet | Tablet · Richiesta timbro | approvata con timbri | scuro | R04 (820×1180) | sì (nome del locale) | no | [241:2](https://www.figma.com/design/ybKvCdJRM8LbMDbkWRIYRd?node-id=241-2) | importato |
 | R05-light | Cliente | Tablet | Tablet · Richiesta timbro | approvata, dialog del premio (modale) | chiaro | R05 (820×1180) | sì (nome del locale) | no | [242:2](https://www.figma.com/design/ybKvCdJRM8LbMDbkWRIYRd?node-id=242-2) | importato |
 | R05-dark | Cliente | Tablet | Tablet · Richiesta timbro | approvata, dialog del premio (modale) | scuro | R05 (820×1180) | sì (nome del locale) | no | [243:2](https://www.figma.com/design/ybKvCdJRM8LbMDbkWRIYRd?node-id=243-2) | importato |
-| P01-light | Cliente | Tablet | Tablet · Profilo | default | chiaro | P01 (820×1180) | sì (elenco card con branding, nome del premio: B30) | no | [244:2](https://www.figma.com/design/ybKvCdJRM8LbMDbkWRIYRd?node-id=244-2) | importato |
-| P01-dark | Cliente | Tablet | Tablet · Profilo | default | scuro | P01 (820×1180) | sì (elenco card con branding, nome del premio: B30) | no | [245:2](https://www.figma.com/design/ybKvCdJRM8LbMDbkWRIYRd?node-id=245-2) | importato |
-| H01-light | Cliente | Tablet | Tablet · Storico richieste | default (righe per giorno) | chiaro | H01 (820×1180) | sì (filtro per locale, nome del premio) | no | [246:2](https://www.figma.com/design/ybKvCdJRM8LbMDbkWRIYRd?node-id=246-2) | importato |
-| H01-dark | Cliente | Tablet | Tablet · Storico richieste | default (righe per giorno) | scuro | H01 (820×1180) | sì (filtro per locale, nome del premio) | no | [247:2](https://www.figma.com/design/ybKvCdJRM8LbMDbkWRIYRd?node-id=247-2) | importato |
+| P01-light | Cliente | Tablet | Tablet · Profilo | default | chiaro | P01 (820×1180) | no | sì (F17, F18, F27) | [244:2](https://www.figma.com/design/ybKvCdJRM8LbMDbkWRIYRd?node-id=244-2) | importato |
+| P01-dark | Cliente | Tablet | Tablet · Profilo | default | scuro | P01 (820×1180) | no | sì (F17, F18, F27) | [245:2](https://www.figma.com/design/ybKvCdJRM8LbMDbkWRIYRd?node-id=245-2) | importato |
+| I01-light | Cliente | Tablet | Tablet · Impostazioni | default | chiaro | nuovo (F17) (820×1180) | no | sì (F17) | — | da fare |
+| I01-dark | Cliente | Tablet | Tablet · Impostazioni | default | scuro | nuovo (F17) (820×1180) | no | sì (F17) | — | da fare |
+| H01-light | Cliente | Tablet | Tablet · Storico richieste | default (righe per giorno) | chiaro | H01 (820×1180) | no | no | [246:2](https://www.figma.com/design/ybKvCdJRM8LbMDbkWRIYRd?node-id=246-2) | importato |
+| H01-dark | Cliente | Tablet | Tablet · Storico richieste | default (righe per giorno) | scuro | H01 (820×1180) | no | no | [247:2](https://www.figma.com/design/ybKvCdJRM8LbMDbkWRIYRd?node-id=247-2) | importato |
+| H02-light | Cliente | Tablet | Tablet · Storico richieste | filtri aperti (Premio, Locale) | chiaro | H02 (820×1180) | no | sì | — | da fare |
+| H02-dark | Cliente | Tablet | Tablet · Storico richieste | filtri aperti (Premio, Locale) | scuro | H02 (820×1180) | no | sì | — | da fare |
 | L01-light | Staff | Tablet | Tablet · I tuoi locali | elenco (3 locali) | chiaro | L01 (820×1180) | no | no | — | validato, non importato |
 | L01-dark | Staff | Tablet | Tablet · I tuoi locali | elenco (3 locali) | scuro | L01 (820×1180) | no | no | — | validato, non importato |
 | L02-light | Staff | Tablet | Tablet · I tuoi locali | tavola: caricamento / errore | chiaro | L02 (820×1180) | no | no | — | validato, non importato |
 | L02-dark | Staff | Tablet | Tablet · I tuoi locali | tavola: caricamento / errore | scuro | L02 (820×1180) | no | no | — | validato, non importato |
-| Q01-light | Staff | Tablet | Tablet · Coda richieste | default (4 richieste, lista + dettaglio) | chiaro | Q01 (820×1180) | sì (nome del premio) | sì (lista + dettaglio) | — | validato, non importato |
-| Q01-dark | Staff | Tablet | Tablet · Coda richieste | default (4 richieste, lista + dettaglio) | scuro | Q01 (820×1180) | sì (nome del premio) | sì (lista + dettaglio) | — | validato, non importato |
+| Q01-light | Staff | Tablet | Tablet · Coda richieste | default (4 richieste, lista + dettaglio) | chiaro | Q01 (820×1180) | no | sì (lista + dettaglio) | — | validato, non importato |
+| Q01-dark | Staff | Tablet | Tablet · Coda richieste | default (4 richieste, lista + dettaglio) | scuro | Q01 (820×1180) | no | sì (lista + dettaglio) | — | validato, non importato |
 | Q02-light | Staff | Tablet | Tablet · Coda richieste | vuota (in ascolto) | chiaro | Q02 (820×1180) | no | no | — | validato, non importato |
 | Q02-dark | Staff | Tablet | Tablet · Coda richieste | vuota (in ascolto) | scuro | Q02 (820×1180) | no | no | — | validato, non importato |
-| Q03-light | Staff | Tablet | Tablet · Coda richieste | richiesta nuova (chip «Nuova», contatore 4) | chiaro | Q03 (820×1180) | no | sì | — | validato, non importato |
-| Q03-dark | Staff | Tablet | Tablet · Coda richieste | richiesta nuova (chip «Nuova», contatore 4) | scuro | Q03 (820×1180) | no | sì | — | validato, non importato |
-| Q04-light | Staff | Tablet | Tablet · Coda richieste | esito con Annulla (4 s) nel dettaglio | chiaro | Q04 (820×1180) | sì (Annulla = invio ritardato: codice) | sì | — | validato, non importato |
-| Q04-dark | Staff | Tablet | Tablet · Coda richieste | esito con Annulla (4 s) nel dettaglio | scuro | Q04 (820×1180) | sì (Annulla = invio ritardato: codice) | sì | — | validato, non importato |
-| Q05-light | Staff | Tablet | Tablet · Coda richieste | tavola: esiti (premio, riga quieta, rifiutata) | chiaro | Q05 (820×1180) | sì (nome del premio) | no | — | validato, non importato |
-| Q05-dark | Staff | Tablet | Tablet · Coda richieste | tavola: esiti (premio, riga quieta, rifiutata) | scuro | Q05 (820×1180) | sì (nome del premio) | no | — | validato, non importato |
+| Q03-light | Staff | Tablet | Tablet · Coda richieste | richiesta nuova in cima, la selezione resta | chiaro | Q03 (820×1180) | no | sì | — | validato, non importato |
+| Q03-dark | Staff | Tablet | Tablet · Coda richieste | richiesta nuova in cima, la selezione resta | scuro | Q03 (820×1180) | no | sì | — | validato, non importato |
+| Q04-light | Staff | Tablet | Tablet · Coda richieste | invio ritardato con Annulla (4 s) | chiaro | Q04 (820×1180) | no | sì | — | validato, non importato |
+| Q04-dark | Staff | Tablet | Tablet · Coda richieste | invio ritardato con Annulla (4 s) | scuro | Q04 (820×1180) | no | sì | — | validato, non importato |
+| Q05-light | Staff | Tablet | Tablet · Coda richieste | tavola: esiti (premio, confermata, rifiutata) | chiaro | Q05 (820×1180) | no | no | — | validato, non importato |
+| Q05-dark | Staff | Tablet | Tablet · Coda richieste | tavola: esiti (premio, confermata, rifiutata) | scuro | Q05 (820×1180) | no | no | — | validato, non importato |
 | Q06-light | Staff | Tablet | Tablet · Coda richieste | tavola: quantità non valida / alta / minimo | chiaro | Q06 (820×1180) | no | no | — | validato, non importato |
 | Q06-dark | Staff | Tablet | Tablet · Coda richieste | tavola: quantità non valida / alta / minimo | scuro | Q06 (820×1180) | no | no | — | validato, non importato |
-| Q07-light | Staff | Tablet | Tablet · Coda richieste | tavola: Scaduta / Già gestita (la card resta selezionata) | chiaro | Q07 (820×1180) | no | no | — | validato, non importato |
-| Q07-dark | Staff | Tablet | Tablet · Coda richieste | tavola: Scaduta / Già gestita (la card resta selezionata) | scuro | Q07 (820×1180) | no | no | — | validato, non importato |
-| Q08-light | Staff | Tablet | Tablet · Coda richieste | errori: connessione e richiesta non più valida | chiaro | Q08 (820×1180) | no | no | — | validato, non importato |
-| Q08-dark | Staff | Tablet | Tablet · Coda richieste | errori: connessione e richiesta non più valida | scuro | Q08 (820×1180) | no | no | — | validato, non importato |
+| Q07-light | Staff | Tablet | Tablet · Coda richieste | tavola: Scaduta / Già gestita (F29) | chiaro | Q07 (820×1180) | no | sì (sostituisce Q07 del 2026-11-26) | — | validato, non importato |
+| Q07-dark | Staff | Tablet | Tablet · Coda richieste | tavola: Scaduta / Già gestita (F29) | scuro | Q07 (820×1180) | no | sì (sostituisce Q07 del 2026-11-26) | — | validato, non importato |
+| Q08-light | Staff | Tablet | Tablet · Coda richieste | errori: connessione e esito non confermato | chiaro | Q08 (820×1180) | no | no | — | validato, non importato |
+| Q08-dark | Staff | Tablet | Tablet · Coda richieste | errori: connessione e esito non confermato | scuro | Q08 (820×1180) | no | no | — | validato, non importato |
 | Q09-light | Staff | Tablet | Tablet · Coda richieste | caricamento (scheletro) | chiaro | Q09 (820×1180) | no | no | — | validato, non importato |
 | Q09-dark | Staff | Tablet | Tablet · Coda richieste | caricamento (scheletro) | scuro | Q09 (820×1180) | no | no | — | validato, non importato |
 | Q10-light | Staff | Tablet | Tablet · Coda richieste | cambio locale (menu ancorato, più locali) | chiaro | Q10 (820×1180) | no | sì (popover al posto del ☰) | — | validato, non importato |
 | Q10-dark | Staff | Tablet | Tablet · Coda richieste | cambio locale (menu ancorato, più locali) | scuro | Q10 (820×1180) | no | sì (popover al posto del ☰) | — | validato, non importato |
 | Q11-light | Staff | Tablet | Tablet · Coda richieste | non autorizzato (404 identico) | chiaro | Q11 (820×1180) | no | no | — | validato, non importato |
 | Q11-dark | Staff | Tablet | Tablet · Coda richieste | non autorizzato (404 identico) | scuro | Q11 (820×1180) | no | no | — | validato, non importato |
-| SH01-light | Staff | Tablet | Tablet · Storico del locale | default (righe per giorno) | chiaro | SH01 (820×1180) | sì (nome del premio, paginazione) | no | — | validato, non importato |
-| SH01-dark | Staff | Tablet | Tablet · Storico del locale | default (righe per giorno) | scuro | SH01 (820×1180) | sì (nome del premio, paginazione) | no | — | validato, non importato |
-| SH02-light | Staff | Tablet | Tablet · Storico del locale | filtri aperti + chip attivi | chiaro | SH02 (820×1180) | no | no | — | validato, non importato |
-| SH02-dark | Staff | Tablet | Tablet · Storico del locale | filtri aperti + chip attivi | scuro | SH02 (820×1180) | no | no | — | validato, non importato |
+| Q12-light | Staff | Tablet | Tablet · Coda richieste | lista lunga: scroll unico, dettaglio fisso | chiaro | Q01 (820×1180) | no | sì | — | da fare |
+| Q12-dark | Staff | Tablet | Tablet · Coda richieste | lista lunga: scroll unico, dettaglio fisso | scuro | Q01 (820×1180) | no | sì | — | da fare |
+| SH01-light | Staff | Tablet | Tablet · Storico del locale | default (righe per giorno) | chiaro | SH01 (820×1180) | no | no | — | validato, non importato |
+| SH01-dark | Staff | Tablet | Tablet · Storico del locale | default (righe per giorno) | scuro | SH01 (820×1180) | no | no | — | validato, non importato |
+| SH02-light | Staff | Tablet | Tablet · Storico del locale | filtri aperti (Approvate) + chip attivi | chiaro | SH02 (820×1180) | no | no | — | validato, non importato |
+| SH02-dark | Staff | Tablet | Tablet · Storico del locale | filtri aperti (Approvate) + chip attivi | scuro | SH02 (820×1180) | no | no | — | validato, non importato |
 | SH03-light | Staff | Tablet | Tablet · Storico del locale | vuoto con filtri | chiaro | SH03 (820×1180) | no | no | — | validato, non importato |
 | SH03-dark | Staff | Tablet | Tablet · Storico del locale | vuoto con filtri | scuro | SH03 (820×1180) | no | no | — | validato, non importato |
-| Q01h-light | Staff | Tablet | Tablet · Coda richieste | verifica orizzontale 1180×820 (layout desktop con tocco) | chiaro | Q01 (1180×820) | sì (nome del premio) | sì (verifica) | — | validato, non importato |
-| Q01h-dark | Staff | Tablet | Tablet · Coda richieste | verifica orizzontale 1180×820 (layout desktop con tocco) | scuro | Q01 (1180×820) | sì (nome del premio) | sì (verifica) | — | validato, non importato |
+| SH04-light | Staff | Tablet | Tablet · Storico del locale | Esito «Premio» | chiaro | SH02 (820×1180) | no | sì | — | da fare |
+| SH04-dark | Staff | Tablet | Tablet · Storico del locale | Esito «Premio» | scuro | SH02 (820×1180) | no | sì | — | da fare |
+| Q01h-light | Staff | Tablet | Tablet · Coda richieste | verifica orizzontale 1180×820 (layout desktop con tocco) | chiaro | Q01 (1180×820) | no | sì (verifica) | — | validato, non importato |
+| Q01h-dark | Staff | Tablet | Tablet · Coda richieste | verifica orizzontale 1180×820 (layout desktop con tocco) | scuro | Q01 (1180×820) | no | sì (verifica) | — | validato, non importato |

@@ -366,3 +366,92 @@ body{display:flex;flex-direction:column;align-items:center;gap:32px;padding:32px
 .wcard .wbig{font-size:44px}
 .statusbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .sk.r{flex:none}
+
+/* --- F39 (2026-12-02): tablet/desktop allineati al codice (F17-F29, F33). Classi nuove, nessun effetto sul mobile --- */
+.hw .lnk.cur{background:var(--surface2);color:var(--text)}
+.hw .backb{margin-right:4px}
+/* bottone ufficiale di Google (renderButton large, rectangular): resa indicativa, lo disegna Google in un iframe di 44 */
+.gslot{display:flex;justify-content:center;height:44px;align-items:center}
+.gsi{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;max-width:400px;height:40px;border-radius:4px;border:1px solid var(--gbtn-bd);background:var(--gbtn-bg);color:var(--gbtn-fg);font:500 14px/1 "Instrument Sans",sans-serif;letter-spacing:.01em}
+.gnote{font:600 13px/1.3 "Figtree",sans-serif;color:var(--text2);text-align:center}
+/* coda A dopo F11/F28/F29: riga della lista (più nuova in alto, D28), dettaglio, stepper a griglia */
+.lst2{display:flex;flex-direction:column;gap:8px}
+.li2{display:flex;flex-direction:column;gap:4px;min-height:88px;padding:12px 14px;background:var(--surface);border:1.5px solid var(--border);border-radius:14px;position:relative}
+.li2.sel{border:2px solid var(--text);background:var(--surface)}
+.li2.sel::before{content:"";position:absolute;left:-2px;top:14px;bottom:14px;width:4px;border-radius:0 3px 3px 0;background:var(--action)}
+.li2.newr{box-shadow:0 0 0 3px var(--action)}
+.li2 .lc{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.li2 .c16{font:700 17px/1 "Unbounded",sans-serif;letter-spacing:.04em}
+.li2 .ln{font:700 15px/1.25 "Figtree",sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.li2 .ln.miss{font-style:italic;font-weight:600;color:var(--text2)}
+.li2 .lm{font-size:13px;color:var(--text2)}
+.li2 .chip{height:28px;padding:3px 8px}
+.li2.undo{background:var(--info-tint);color:var(--info-tt);border-color:var(--info-tt);min-height:64px;justify-content:center}
+.li2.undo .lm{color:inherit}
+.lst2 .al{font-size:14px}
+.lst2 .al .qc{font:700 14px/1 "Unbounded",sans-serif;letter-spacing:.04em}
+.det2{display:grid;gap:20px;padding:24px;border:2px solid var(--text);border-radius:18px;background:var(--surface);align-content:start}
+.det2.wide{grid-template-columns:minmax(0,1fr) 280px;column-gap:32px}
+.det2 .meta{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--text2);min-height:32px}
+.det2 .dc{font:700 36px/1 "Unbounded",sans-serif;letter-spacing:.04em}
+.det2 .dn{font:700 19px/1.2 "Figtree",sans-serif}
+.det2 .dn.miss{font-style:italic;font-weight:600;color:var(--text2)}
+.det2 .acts{display:flex;flex-direction:column;gap:16px;justify-content:flex-end}
+.det2 .qmsg{display:flex;gap:8px;align-items:flex-start;font-size:15px;line-height:1.35}
+.det2 .qmsg.err{color:var(--danger)}
+.det2 .qmsg.hi{color:var(--warn-tt);font-weight:700}
+.det2.ph{place-items:center;min-height:240px;border:1.5px dashed var(--field);text-align:center;color:var(--text2)}
+.stp2{display:grid;grid-template-columns:56px minmax(0,96px) 56px;column-gap:10px;row-gap:4px;align-items:center;justify-content:start}
+.stp2 .sq{width:56px;height:56px;border-radius:14px}
+.stp2 .inp.sm{height:56px;width:100%;font-size:28px;border-radius:14px}
+.stp2 .ql{grid-column:2;text-align:center;font-size:13px;color:var(--text2);white-space:nowrap}
+.mdl2{display:grid;gap:24px;align-items:start}
+.mdl2 .stick{position:sticky;top:0}
+.qbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.qbar .btn{width:auto;padding:0 16px}
+.scrollnote{font:600 13px/1.3 "Figtree",sans-serif;color:var(--text2);display:flex;gap:6px;align-items:center}
+/* storico (F20-F22, F33): menu Esito, preset come link sotto Dal/Al, riga del cliente cliccabile (F23) */
+.presets{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:4px}
+.presets .btn.link{height:44px;min-width:44px;padding:0 4px;font-size:15px}
+.presets .btn.link.on{font-weight:800;text-decoration-thickness:2.5px}
+.hfilt{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 20px}
+.hfilt .full{grid-column:1/-1}
+.hfilt fieldset,.fbar2 fieldset{border:0;margin:0;padding:0;min-width:0}
+.hfilt legend,.fbar2 legend{font:700 16px/1.2 "Figtree",sans-serif;margin-bottom:6px;padding:0}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.fbar2{display:flex;gap:16px 20px;align-items:flex-start;flex-wrap:wrap}
+.fbar2 .field{gap:4px}.fbar2 .lbl{font-size:14px}.fbar2 .inp{height:48px}
+.fbar2 legend{font-size:14px;margin-bottom:4px}
+.chipx.pz{background:var(--prize);color:var(--prize-fg);border-color:var(--prize-bd);gap:6px}
+.hrow.lk{cursor:pointer}
+.hrow.lk.hov{background:var(--surface2)}
+.hrow .nm.lnkt{color:var(--text)}
+.tagd{font:600 13px/1 "Figtree",sans-serif;color:var(--text2);border:1.5px dashed var(--action);border-radius:6px;padding:4px 6px;white-space:nowrap;display:inline-block}
+.chk{display:flex;align-items:center;gap:10px;min-height:48px;font:600 16px/1.2 "Figtree",sans-serif}
+.chk i{width:24px;height:24px;border:2px solid var(--field);border-radius:6px;flex:none}
+/* Profilo: card del locale a due facce (F18), copia di .brand-card* di customer.scss */
+.bcard{border-radius:18px;overflow:hidden;color:var(--bi);background:var(--bb);display:flex;flex-direction:column}
+.bcard .bh{display:flex;align-items:flex-start;gap:12px;padding:16px 16px 14px}
+.bcard .blogo{width:44px;height:44px;border-radius:50%;background:#fff;color:#2a1f18;display:grid;place-items:center;font:800 14px/1 "Figtree",sans-serif;flex:none;box-shadow:0 0 0 2px var(--bi)}
+.bcard .bn{flex:1;min-width:0;align-self:center}
+.bcard .bn b{display:block;font:700 17px/1.2 "Figtree",sans-serif}
+.bcard .bn span{display:block;font-size:14px;margin-top:2px}
+.bcard .bflip{width:44px;height:44px;border-radius:12px;border:1.5px solid var(--bi);display:grid;place-items:center;color:var(--bi);background:transparent;flex:none;padding:0}
+.bcard .bb{display:flex;flex-direction:column;gap:10px;padding:4px 16px 16px;background:linear-gradient(to bottom,var(--bb),var(--be));flex:1}
+.bcard .bpill{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;padding:5px 12px;font:700 15px/1.2 "Figtree",sans-serif;color:#2a1f18;background:var(--bt);border:2px solid transparent;border-radius:99px}
+.bcard .bpill.pz{color:#2b1408;background:#ff5fa2;border-color:#2b1408;padding-left:9px}
+.bcard .bst{display:grid;grid-template-columns:repeat(10,minmax(0,40px));gap:4px}
+.bcard .bslot{aspect-ratio:1;border-radius:50%;background:var(--bt)}
+.bcard .bslot .stamp{width:100%}
+.bcard .bslot .stamp circle[r="29"]{stroke:#2b1408;stroke-width:2.5}
+.bcard .bwal{justify-content:center;align-items:center;min-height:120px}
+.bcard .bwal .gwbtn{background:transparent;border:0;padding:8px;width:100%}
+.phead{display:flex;align-items:flex-start;gap:12px}
+.phead h1{font:700 19px/1.2 "Unbounded",sans-serif;overflow-wrap:anywhere}
+.phead p{font-size:15px;color:var(--text2);margin-top:4px}
+.dlg{position:absolute;left:50%;transform:translateX(-50%);width:480px;background:var(--surface);border-radius:18px;padding:24px;border:1.5px solid var(--border);box-shadow:0 12px 40px rgba(10,6,3,.35)}
+.dlg h2{font:700 19px/1.2 "Unbounded",sans-serif}
+/* F39: colonna azioni a destra solo se il dettaglio è largo almeno 600 px (a 1024 non lo è: il codice da 36 andrebbe a capo) */
+.mdl2 .stick{container-type:inline-size}
+@container (max-width: 599.98px){.det2.wide{grid-template-columns:minmax(0,1fr)}}
+.det2 .dc{white-space:nowrap}

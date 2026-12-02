@@ -10,6 +10,62 @@ Etichette: **[I]** novità mia (non è nell'app né nei mockup mobile) · **[cod
 
 ---
 
+## 0. Riallineamento al codice (F39, 2026-12-02)
+
+**Questa sezione vince sul resto del file** dove i due si contraddicono. D31 e D34–D43 restano come sono (confermate): qui cambia solo **ciò che il codice ha già cambiato** dopo il 2026-11-26 (F11, F12, F17–F24, F28, F29, F33) e si segnano le scelte che le decisioni non coprono, come **«da decidere»** con la mia raccomandazione (§0.4). Mockup aggiornati: `mockup/tablet/{accesso,cliente,staff}.mjs`, `mockup/desktop/*.mjs`, `lib-t.mjs`, `lib/components.css` (sezione «F39», solo classi nuove: il mobile non cambia). Screenshot liberi a qualsiasi larghezza: `node mockup/tablet/shots.mjs <cartella> 1024x768,1440x900`.
+
+### 0.1 Cosa è superato e con cosa si sostituisce
+
+| Punto della spec / mockup del 2026-11-26 | Oggi nel codice | Nei mockup F39 |
+|---|---|---|
+| §2 voci `Profilo · Storico richieste · Esci` (cliente) e `Coda · Storico · Profilo · Esci` (staff) | Menu unico (`AppLayout`): cliente **Profilo · Impostazioni · Esci** (lo storico cliente sta nel Profilo, F17, F27); membro di un locale **Profilo · Storico locale · Impostazioni · Esci** (F24) | Header cliente `Profilo · Impostazioni │ Esci` con testo; staff `[locale ▾] Coda ④ · Storico locale … Profilo · Impostazioni │ Esci` (le ultime tre solo icona sotto 992, D34) |
+| §3.1 bottone Google come bottone nostro alto 52 | Bottone **ufficiale** `renderButton` (F19): `large`, `rectangular`, `continue_with`, largo fino a 400, `outline` / `outline_dark`; 40 px visibili in un iframe di 44 (misure in `BACKLOG.md` F15); ridisegnato a ogni resize e cambio tema (il difetto «calcolato una volta sola» del §3.1 è chiuso) | Resa **indicativa** (lo disegna Google): 40 px in uno spazio di 44, max 400, centrato nella card 480 |
+| §3.2 Profilo: card «Wallet» a una faccia, «Modifica nome» come link, form del nome in riga (P02) | `BrandCard` **a due facce** (F18): fronte con pillola di stato e timbri in tondi, retro col bottone Wallet; flip col controllo 44 (`swap`) o swipe (solo touch); matita 44 che apre il modal **«Modifica nome»** (F17); riga «Storico richieste» solo con richieste da cliente (F27); pagina **Impostazioni** (F17) | P01: fronte, retro, card piena impilate in colonna 512; P02 (desktop) = modal 480 centrato; I01 nuova |
+| §3.2 / §4.4 storico cliente senza hover («righe non cliccabili») | Righe del cliente **cliccabili** verso `/r/:id` (F23, link esteso a tutta la riga); quelle dello staff no | Righe cliente con hover `surface-2` e cursore `pointer` (solo puntatore); staff invariato |
+| §3.3 / §4.2 coda: «1°», preset 1·2·5, «Conferma N timbri», esito con «Annulla» **dopo** la conferma, ordine FIFO, «Premio · Consegna: Caffè gratis» in coda | Più nuova **in alto** (D28); nome del cliente (D30); stepper a **griglia** −/campo/+ con «prodotti consumati» sotto, niente preset (F28); «Conferma» senza numero; «Annulla» **prima** dell'invio (4 s, D27); in coda solo «Consegna: premio» (D29), il nome del premio arriva nell'esito; messaggi sotto i pulsanti solo quando servono | Q01–Q12 rifatte così |
+| §4.2 punto 1 «la cella conserva l'altezza» e mockup **Q07** (card «Scaduta» alta quanto prima, selezione che resta) | **Superato da F29**: la richiesta chiusa diventa un **alert giallo piccolo** «Scaduta» / «Già gestita» / «Non più in coda» con «Chiudi {codice}»; niente altezza bloccata; la card guardata resta ferma grazie a `useScrollAnchor` | Q07 rifatta (tre casi); Q12 nuova (scroll lungo) |
+| §4.4 filtri con `<select>` e campi Timbri sempre presenti | Esito = `AppSelect` con «Premio» dopo «Approvate» (F22, F33); Timbri Min/Max **solo** con Approvate o Premio (F21); preset «Oggi / Ultimi 7 giorni / Questo mese» come **link** sotto Dal/Al (F33); Locale solo per il cliente con almeno 2 card; chip «Esito: Premio» rosa | Pannello del tablet a 2 colonne; barra del desktop con gli stessi controlli (a capo se non entrano) |
+| Titoli «Richieste in coda», «Le tue richieste», «Storico richieste» (staff) | «Richieste», «Storico richieste» (cliente), «Storico locale» (staff, F24) | Titoli del codice |
+
+### 0.2 Coda su due colonne (D35 A): uno scroll o due?
+
+D35 A = **lista + dettaglio**: sono queste le «due colonne» di D31 su tablet e desktop. Le azioni (Conferma, Rifiuta, stepper) stanno **solo nel dettaglio**; la lista serve a scegliere.
+
+| | a · Scroll unico (documento) + dettaglio `sticky` | b · Scroll per colonna (lista in un contenitore che scorre) |
+|---|---|---|
+| Come | La pagina scorre come oggi; header, barra della coda e dettaglio restano fermi in alto (`position: sticky`); scorre solo la lista | La lista ha altezza = viewport − header − barra e `overflow: auto`; il dettaglio non scorre |
+| Ancora di `useScrollAnchor` | **Funziona così com'è**: misura il `top` della riga guardata (premuta → col focus → più vicina al centro) prima e dopo l'aggiornamento e compensa con `window.scrollBy`. Il dettaglio è sticky, quindi non si muove mai per cambi della lista: Conferma resta sotto il dito. Serve un solo ritocco: con un tocco nel **dettaglio** la riga «premuta» non c'è (il pannello non è una riga): l'ancora deve essere la **riga selezionata** (nuovo primo livello di priorità, es. un parametro `preferred`) **[codice]** | Va riscritta per il contenitore: `scrollBy` sull'elemento, «a schermo» e «centro» misurati sul suo rettangolo, ascolto dello `scroll` del contenitore per «↑ N nuove» (oggi è `window`) **[codice]** |
+| Rischi | Il dettaglio deve stare nell'altezza dello schermo: a 1180×820 sì (≈ 450 px con Conferma 64), a 400% di zoom si torna al telefono (§6) | Scroll annidato su touch (lo scroll «passa» alla pagina a fine lista), due barre su desktop, reflow 400% più difficile, `scroll-padding` per il focus da ripetere sul contenitore |
+
+**Raccomandazione: a** (più semplice e compatibile con D35: nessun cambio al meccanismo di F29, il dettaglio fermo è proprio ciò che rende sicuro il secondo tocco). Mockup: Q07, Q12. Stato: **da decidere** (§0.4, F39-1).
+
+Comportamento atteso con **a** (da verificare con gli e2e di F13): una richiesta **sopra** la riga guardata che diventa alert, viene chiusa o arriva nuova in cima → la riga guardata non si sposta (±1 px) e il dettaglio non cambia; se scade **la selezionata**, la riga si trasforma al suo posto e il dettaglio mostra lo stesso alert con «Chiudi»; la richiesta nuova entra in cima con «Nuova» e alone, non cambia la selezione; «↑ N nuove» conta le nuove finite sopra lo schermo come oggi.
+
+### 0.3 Altre regole riallineate
+
+- **Riga della lista** (min 88): codice 17, nome (o «Nome non indicato» in corsivo), «da X · scade tra Y», chip «Nuova» (3 s) o «Premio»; selezionata = bordo 2 px `text` + barra 4 px `action` a sinistra, `aria-current`. Stati: invio ritardato = riga `info` quieta «Confermo N prodotti · invio tra N s»; esito e chiusa = gli stessi `AppAlert` della `QueueCard` con «Chiudi».
+- **Dettaglio**: stessi contenuti e testi della `QueueCard` in attesa (codice 36, nome 19, chip, «N / M timbri», stepper 56, Conferma 64, Rifiuta 48, distanza 16, messaggi sotto); in invio ritardato l'alert `info` con «Annulla (N s)»; con esito o chiusa l'alert relativo.
+- **Card del Profilo**: in colonna 512 su tutte le larghezze (resta la regola del §3.2: niente griglia); con `pointer: fine` il flip è solo col controllo (lo swipe ascolta i soli eventi touch); hover sul controllo come oggi.
+- **Esito «Premio»** nello storico: chip rosa col regalo anche nella barra del desktop; il gruppo Timbri resta.
+
+### 0.4 Scelte non coperte da D31–D43: **da decidere**
+
+| ID | Tema | Raccomandazione (mia) | Alternative |
+|---|---|---|---|
+| F39-1 | Scroll della coda su due colonne | **Scroll unico + dettaglio sticky**; ancora = riga premuta, poi **riga selezionata**, poi focus, poi centro (§0.2) | Scroll per colonna |
+| F39-2 | Selezione all'apertura | La **prima della lista** (oggi la più nuova, in cima: D28 ha invertito l'ordine e D35 diceva «la prima è già selezionata»); di solito è il cliente al banco | La più vecchia (in fondo, scade prima) |
+| F39-3 | Selezione dopo «Chiudi» della richiesta selezionata (scaduta, gestita, esito) | **Nessuna selezione automatica**: il dettaglio dice «Nessuna richiesta selezionata · Tocca una richiesta nella lista» (testo da approvare). Una nuova selezione automatica metterebbe un altro cliente sotto il dito (CQ-15) | Selezionare la successiva |
+| F39-4 | Contatore «Coda ④» nell'header fuori dalla coda (Storico locale) | **Solo sulla pagina della coda**, dove il dato c'è già: nello storico «Coda» senza numero (niente secondo polling) | Contatore sempre, con un polling leggero nel layout |
+| F39-5 | Freccia «Indietro» su tablet/desktop | **Tenerla dove il telefono ce l'ha per il cliente** (storico → Profilo, Elimina account → Impostazioni, richiesta aperta dallo storico, F23); **toglierla nelle pagine staff** (c'è «Coda» nell'header) | Toglierla ovunque da 768 |
+| F39-6 | «Impostazioni» nell'header (D34 non la prevedeva: è nata con F17) | Voce come Profilo: testo per il cliente, solo icona per lo staff sotto 992 | Lasciare Profilo · Impostazioni · Esci in un menu a tendina |
+| F39-7 | Colonna azioni del dettaglio | A destra (280) **solo se il dettaglio è largo ≥ 600 px** (container query), altrimenti sotto: a 1024 il codice da 36 andrebbe a capo | Sempre sotto; oppure codice più piccolo |
+| F39-8 | Hover sulle righe dello storico cliente (F23) | `surface-2` + `pointer` con puntatore preciso, come le righe-link | Nessun hover |
+| F39-9 | Posto di «Gestita da me» (F25, #113) | Lo decide F25; nei mockup è un segnaposto accanto a Esito | — |
+
+Restano a parte e **non** si decidono qui: frecce e selettore di righe dello storico (F14, `TO-DECIDE`), tondino con freccia della coda (F37, `TO-DECIDE`), «Gestita da» per l'owner (F26).
+
+---
+
 ## 1. Breakpoint, griglia, misure
 
 **Principio: il layout segue la larghezza, l'input segue il puntatore.** Un tablet orizzontale (1180) prende il layout desktop ma resta *touch*: target e spaziature dipendono da `(pointer: coarse | fine)`, non dal breakpoint.
@@ -50,6 +106,8 @@ Altezza: nessun contenuto dipende dall'altezza; il login si centra in verticale 
 ---
 
 ## 2. Navigazione per viewport
+
+> **Superato in parte (F39, §0.1):** le voci di oggi sono Profilo · [Storico locale] · Impostazioni · Esci; il cambio locale è il chip.
 
 Voci reali oggi (menu ☰): Profilo · Storico richieste · (staff: Cambia locale) · Esci. **Nessuna voce nuova.**
 
@@ -121,7 +179,7 @@ a · Card centrata (come tablet)         b · Diviso
 | Pro | una sola struttura per tablet e desktop; zero contenuto nuovo; il campo è subito sotto lo sguardo | dà presenza di marca su 1440 (usa l'arancione e i timbri); il pannello riempie lo spazio vuoto |
 | Contro | molto vuoto ai lati (≈ 70%); poca personalità | **[I]** serve contenuto: titolo «Niente password.» (già nel testo del login) e timbri decorativi; D7 diceva «B solo se c'è contenuto»; un secondo layout da mantenere |
 
-I campi non diventano più larghi di 480; le due righe di suggerimento restano riservate (nessun salto). Il bottone Google va **ricalcolato a ogni resize/rotazione** (oggi lo calcola una volta sola, `onMounted`): per il tablet in orizzontale è un difetto reale **[codice, V]**.
+I campi non diventano più larghi di 480; le due righe di suggerimento restano riservate (nessun salto). Il bottone Google va **ricalcolato a ogni resize/rotazione** (oggi lo calcola una volta sola, `onMounted`): per il tablet in orizzontale è un difetto reale **[codice, V]**. *(Chiuso da F19: bottone ufficiale ridisegnato al resize e al cambio tema, largo fino a 400; §0.1.)*
 
 **Codice / errori / 404 / errore di sessione** (A07–A12): stessa card 480 centrata (tablet e desktop). Le tavole degli stati restano card impilate con la stessa larghezza (non si affiancano: sono alternative, non un elenco). Il campo codice (Unbounded 28) resta uno solo, 52 px.
 
@@ -172,6 +230,8 @@ Il numero grande sale a 44; il **timbro «nuovo»** (anello) e il **prossimo da 
 ### 3.3 Staff
 
 **I tuoi locali** (L01, L02): lista a colonna **560** centrata (righe 56 → su desktop con puntatore 56 invariato). Non si fa una griglia di card: ogni locale ha solo il nome; una griglia sarebbe vuota. Se un giorno arriverà un contatore per locale (D33, [backend]), allora card.
+
+> **Scelta A (D35). Contenuti, ordine e stati superati da F11/F28/F29: vedi §0.1–0.3** (più nuova in alto, nome, stepper a griglia, Annulla prima dell'invio, Scaduta come alert piccolo, scroll unico raccomandato).
 
 **Coda richieste** (Q01–Q11) — **DUE alternative** (D35), stesso contenuto (anteprime `*-coda-a-*` e `*-coda-b-*`, a 820, 1440 e 1180×820):
 
@@ -229,6 +289,8 @@ In entrambe: i coriandoli occupano la fascia alta (126) e si distribuiscono **in
 
 Regole comuni a A e B (estendono `21` §5.6):
 
+> **Superato (F29, F39):** il punto 1 non vale più (niente altezza congelata: alert piccolo + `useScrollAnchor`); il punto 3 (FIFO) è invertito da D28 (più nuova in alto); il punto 4 è sostituito da «Annulla» **prima** dell'invio (D27). Regole valide per la versione A: §0.2–0.3.
+
 1. **La cella conserva l'altezza.** In B ogni cella della griglia ha l'altezza della **riga** (la più alta); quando una card diventa «esito», «Scaduta» o «Già gestita» **riempie la stessa cella** (altezza congelata misurando la card prima del cambio **[codice]**): nulla sotto o accanto si sposta. La riga si accorcia solo quando **tutte** le sue card sono chiuse con «Chiudi» o «Chiudi tutti».
 2. **Le azioni sono ancorate al fondo della cella** (`margin-top: auto` sul Conferma, visibile nell'anteprima): su una riga, tutti i «Conferma» sono alla stessa quota, anche se una card ha in più la riga del premio. Chi tocca sempre nello stesso punto sbaglia meno.
 3. **Ordine = arrivo (FIFO)**, sinistra → destra, poi riga sotto; **non si riordina mai** per un aggiornamento. L'ordine del focus da tastiera (Tab) è lo stesso del DOM (non per colonna).
@@ -280,7 +342,8 @@ Tutti gli stati sotto vanno in `@media (hover: hover) and (pointer: fine)` (21b 
 | Riga-link (profilo, locali) | fondo `surface-2` | anello con offset | `surface-2` | `pointer` |
 | Chip filtro (✕) | cerchio `surface-2` sul solo ✕ | anello sul ✕ | — | `pointer` |
 | Campo | **nessun cambio** (il bordo 2 px è già ≥ 3:1) | anello; il bordo non cambia colore | — | `text` |
-| Riga dello storico, card della coda, testo | **nessun hover** (non cliccabili) | — | — | `default` |
+| Riga dello storico **staff**, card della coda, testo | **nessun hover** (non cliccabili) | — | — | `default` |
+| Riga dello storico **cliente** (F23) e riga della lista della coda (D35 A) | fondo `surface-2` (F39-8, da decidere) | anello attorno alla riga | `surface-2` | `pointer` |
 | Codice | — | — | — | `default`; **doppio clic** = seleziona tutto il codice **[I, codice]** (`user-select: all`; il testo copiato è senza trattino) |
 
 - **Mai `cursor: not-allowed`**: i primari non sono mai disabilitati; il limite dello stepper è `aria-disabled` con cursore `default`.
