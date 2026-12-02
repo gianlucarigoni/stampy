@@ -17,7 +17,7 @@ const fetchHistory = (filters: HistoryFilters) => getHistory(props.venueId, filt
   <RequestHistory
     v-else
     audience="staff"
-    title="Storico richieste"
+    title="Storico locale"
     :fetch-history="fetchHistory"
     :home-to="{ name: 'staff-queue', params: { venueId } }"
     home-label="Torna alla coda"

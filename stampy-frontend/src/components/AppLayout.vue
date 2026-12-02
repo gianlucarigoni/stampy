@@ -43,7 +43,7 @@ const staffVenueId = computed(() => {
 })
 
 // One header for everyone: "Profilo" first (customer: the history lives there; staff and
-// owners have no customer history there); "Impostazioni" (name, account deletion) comes last before "Esci". Inside a venue the user belongs to, "Storico richieste" (that
+// owners have no customer history there); "Impostazioni" (name, account deletion) comes last before "Esci". Inside a venue the user belongs to, "Storico locale" (that
 // venue's requests) comes right after. Switching venue is the job of the header chip (P6).
 const menuItems = computed<MenuItem[]>(() => {
   // On /name (B28 4) every link would only bounce back here until the name is saved: the menu offers just "Esci".
@@ -51,7 +51,7 @@ const menuItems = computed<MenuItem[]>(() => {
   const items: MenuItem[] = [{ label: 'Profilo', to: { name: 'profile' }, name: 'profile', icon: 'user' }]
   const venueId = staffVenueId.value
   if (venueId) {
-    items.push({ label: 'Storico richieste', to: { name: 'staff-history', params: { venueId } }, name: 'staff-history', icon: 'clock-counter-clockwise' })
+    items.push({ label: 'Storico locale', to: { name: 'staff-history', params: { venueId } }, name: 'staff-history', icon: 'clock-counter-clockwise' })
   }
   items.push({ label: 'Impostazioni', to: { name: 'settings' }, name: 'settings', icon: 'gear' })
   return items
