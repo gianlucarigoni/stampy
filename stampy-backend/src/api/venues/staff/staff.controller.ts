@@ -4,7 +4,7 @@ import { TypedAuthRequest } from "../../../utils/typed-request";
 import { historyPage } from "../../requests/history.mapper";
 import requestsSrv from "../../requests/requests.service";
 import resolveSrv from "../../requests/resolve/resolve.service";
-import { confirmDTO, historyQueryDTO, staffRequestParamsDTO } from "./staff.dto";
+import { confirmDTO, staffHistoryQueryDTO, staffRequestParamsDTO } from "./staff.dto";
 import { venueIdDTO } from "../venues.dto";
 import walletSrv from "../../wallet/wallet.service";
 import venuesSrv from "../venues.service";
@@ -50,12 +50,15 @@ export const queue = async (
 
 /** Storico delle richieste del locale con filtri opzionali (solo lettura, mai l'email). */
 export const history = async (
-  req: TypedAuthRequest<unknown, historyQueryDTO, venueIdDTO>,
+  req: TypedAuthRequest<unknown, staffHistoryQueryDTO, venueIdDTO>,
   res: Response,
   next: NextFunction,
 ) => {
   try {
-    const page = await requestsSrv.getHistory({ venueId: req.params.venueId }, req.query);
+    // `handledByMe=true` diventa l'id dell'utente di sessione: l'operatore non arriva mai dal client
+    const { handledByMe, ...filters } = req.query;
+    const handledBy = handledByMe === "true" ? requireAuth(req).user.id : undefined;
+    const page = await requestsSrv.getHistory({ venueId: req.params.venueId }, { ...filters, handledBy });
     res.status(200).json(historyPage(page));
   } catch (err) {
     next(err);

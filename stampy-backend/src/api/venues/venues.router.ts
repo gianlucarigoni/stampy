@@ -2,7 +2,7 @@ import { Router } from "express";
 import { isAuthenticated } from "../../utils/middlewares/session.middleware";
 import { validate } from "../../utils/middlewares/validation.middleware";
 import { requireRole } from "../../utils/middlewares/membership.middleware";
-import { confirmDTO, historyQueryDTO, staffRequestParamsDTO } from "./staff/staff.dto";
+import { confirmDTO, staffHistoryQueryDTO, staffRequestParamsDTO } from "./staff/staff.dto";
 import { confirm, history, queue, reject } from "./staff/staff.controller";
 import { mine, visit, walletAdded } from "./venues.controller";
 import { venueIdDTO, visitQueryDTO } from "./venues.dto";
@@ -25,7 +25,7 @@ router.get(
   isAuthenticated,
   requireRole("owner", "staff"),
   validate(venueIdDTO, "params"),
-  validate(historyQueryDTO, "query"),
+  validate(staffHistoryQueryDTO, "query"),
   history,
 );
 

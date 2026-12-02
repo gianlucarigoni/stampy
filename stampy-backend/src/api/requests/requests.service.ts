@@ -45,6 +45,8 @@ export type HistoryFilters = {
   cursor?: string;
   // solo cliente (B34): un locale in cui ha una card; altrimenti `VenueNotFoundError`
   venueId?: string;
+  // solo staff (B50): id dell'utente di sessione; richieste con `resolved_by` = lui (approvate e rifiutate)
+  handledBy?: string;
 };
 
 export type HistoryItem = {
@@ -299,6 +301,7 @@ export class RequestsService {
       "venueId" in scope ? eq(stampRequests.venueId, scope.venueId) : eq(cards.userId, scope.userId),
     ];
     if (f.venueId && "userId" in scope) conds.push(eq(stampRequests.venueId, f.venueId));
+    if (f.handledBy && "venueId" in scope) conds.push(eq(stampRequests.resolvedBy, f.handledBy));
     if (f.status) conds.push(eq(stampRequests.status, f.status));
     if (f.minStamps !== undefined) conds.push(sql`${stamps} >= ${f.minStamps}`);
     if (f.maxStamps !== undefined) conds.push(sql`${stamps} <= ${f.maxStamps}`);

@@ -1,4 +1,4 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { db } from "../../../db";
 import { venueMembers, venues } from "../../../db/schema";
 import { MemberRole } from "../../../db/types";
@@ -31,7 +31,10 @@ export class MembershipService {
     return row ?? null;
   }
 
-  /** Locali (non archiviati) in cui l'utente è membro: serve al frontend staff. */
+  /**
+   * Locali (non archiviati) in cui l'utente è membro: serve al frontend staff.
+   * `memberCount` (B50) = membri attuali del locale (owner e staff): solo il numero, mai chi sono.
+   */
   async listVenuesOfUser(userId: string) {
     return db
       .select({
@@ -39,6 +42,7 @@ export class MembershipService {
         name: venues.name,
         slug: venues.slug,
         role: venueMembers.role,
+        memberCount: sql<number>`(select count(*)::int from ${venueMembers} m where m.venue_id = ${venues.id})`,
       })
       .from(venueMembers)
       .innerJoin(venues, eq(venues.id, venueMembers.venueId))
