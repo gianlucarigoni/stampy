@@ -81,15 +81,20 @@ attuale per le approvate. Solo frontend, fuori dal TDD.
     come visto, anche dopo ricarica; «Indietro» → storico con focus sulla riga e anello visibile da tastiera; rifiutata e scaduta
     filtrate, testo nuovo, «Indietro» che mantiene il filtro e il focus; in attesa con «Indietro»; scheda nuova: il dialog del
     premio si apre ancora, niente «Indietro», rifiutata senza pulsante e col testo vecchio).
-  - `customer-area.mjs`: 91 ✔ (+6 per tema: da visita «Richiedi di nuovo» presente e niente «Indietro»; dopo ricarica ancora
-    presente; scheda nuova senza pulsante; il pulsante riporta a `/v/:venueId`; audit 44 px e niente scroll orizzontale).
-  - `npm run e2e` completo: tutti verdi (17, 61, 21, 16, 74, 91).
+  - `customer-area.mjs`: 93 ✔ dopo il rebase (+6 per tema, con un cliente a parte: da visita «Richiedi di nuovo» presente e niente
+    «Indietro»; dopo ricarica ancora presente; scheda nuova senza pulsante; il pulsante riporta a `/v/:venueId`; audit 44 px e
+    niente scroll orizzontale).
+  - `npm run e2e` completo dopo `git fetch` + rebase su `main` (con F27): tutti verdi (17, 61, 21, 16, 125, 93); `history.mjs` 171 ✔.
 - **Giri rossi** (e2e.md):
   - Riscaldamento di `history.mjs`: 2 ✘ di check nuovi miei, non del prodotto: (a) «accessible name: outcome, stamps, venue, full
     date» — la regex non prevedeva «alle ore» nel formato italiano della data; corretta la regex. (b) «the whole row is the tap
     area…» — `scrollIntoView` con lo `scroll-behavior: smooth` dell'app non spostava subito la pagina ed `elementFromPoint` cadeva
     fuori dalla viewport (`undefined`); nel test ora `behavior: 'instant'`. Il giro successivo aveva ancora rosso (b), prima della
     correzione. Poi due giri verdi consecutivi e la suite completa verde.
+  - Dopo il rebase su `main` (F27 appena entrato): `customer-area.mjs` 2 ✘ (uno per tema) su «profile: a card but no requests, so
+    no «Storico richieste» (F27)». Causa: il mio blocco F23 creava una richiesta con lo **stesso** utente del check di F27, prima del
+    check. Il check di F27 non è stato toccato: ho spostato il blocco F23 su un cliente a parte (`area-f23-<tema>`). Poi
+    `customer-area.mjs`, `npm run e2e` e `history.mjs` verdi.
 - `npm run type-check` e `npm run build` puliti.
 - Screenshot Playwright (fuori dal repo, nello scratchpad della sessione): storico + approvata/rifiutata/scaduta/in attesa aperte
   dallo storico, 360 e 390 px, chiaro e scuro (20 PNG), guardati a vista.
