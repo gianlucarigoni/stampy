@@ -49,7 +49,7 @@ usando il contratto di B49 (`status=approved&reward=true`). Solo frontend, fuori
 - File: `stampy-frontend/src/components/RequestHistory.vue`, `stampy-frontend/src/api/endpoints.ts`
   (`HistoryFilters.reward?: true`), `stampy-frontend/src/styles/components.scss` (`.hist-chip.is-prize`, `.hist-chip-icon`),
   `stampy-frontend/e2e/history.mjs`.
-- Test backend: nessuno (task solo frontend); suite backend non toccata.
+- Test backend: nessuno aggiunto (task solo frontend); `/verify` nel worktree: suite **528 → 528 ✔, 0 ✘**, typecheck pulito.
 - e2e `history.mjs`: **132 → 149 ✔, 0 ✘**, lanciato da solo con `E2E_APP_URL=http://localhost:5178` (slot 5 del
   worktree), nessun fallimento a freddo al primo avvio. Il primo giro completo aveva 1 ✘ (l'URL con `minStamps` dopo la
   rimozione del chip, vedi sopra), corretto e rilanciato verde. Casi nuovi: sezioni «F22: Esito "Premio" (staff)» e
