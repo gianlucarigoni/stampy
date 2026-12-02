@@ -20,7 +20,9 @@ interface GoogleIdentity {
   }
 }
 
-const SCRIPT_URL = 'https://accounts.google.com/gsi/client'
+// `hl=it` plus `locale: 'it'` below: the button text stays Italian whatever the browser or Google account language
+// (display-button guide: the language is otherwise taken from the browser or the Google session).
+const SCRIPT_URL = 'https://accounts.google.com/gsi/client?hl=it'
 
 let loading: Promise<GoogleIdentity> | null = null
 let onCredential: (idToken: string) => void = () => {}
@@ -51,7 +53,7 @@ export async function renderGoogleButton(
   parent: HTMLElement,
   clientId: string,
   handler: (idToken: string) => void,
-  look: { width: number; theme: 'outline' | 'filled_black' },
+  look: { width: number; theme: 'outline' | 'outline_dark' },
 ): Promise<void> {
   loading ??= loadScript().catch((err) => {
     loading = null // a later visit to the login page may succeed
@@ -77,7 +79,7 @@ export async function renderGoogleButton(
     size: 'large',
     text: 'continue_with',
     shape: 'rectangular',
-    logo_alignment: 'left',
+    logo_alignment: 'center',
     locale: 'it',
     width: look.width, // Google accepts up to 400 px
   })

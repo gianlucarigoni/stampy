@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // "Continua con Google" (D2): Google's own button, rendered by Google Identity Services and left untouched (no face of
-// ours on top of it, no scaling). We only choose what the API lets us choose: text `continue_with`, size, width up to
-// 400 px, and the theme (`outline` on light, `filled_black` on dark: the documentation gives no rule for the dark
-// scheme, this is our choice). The button is Google's iframe, so its focus ring and its height are Google's too.
+// ours on top of it, no scaling). We only choose what the API lets us choose: text `continue_with`, size, shape
+// `rectangular` with the logo centred, width up to 400 px, and the theme (`outline` on light, `outline_dark` on dark:
+// the documentation gives no rule for the dark scheme, the owner chose it on the F19 variants). The button is Google's
+// iframe, so its focus ring and its height are Google's too.
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { renderGoogleButton } from '@/utils/googleIdentity'
 
@@ -19,7 +20,7 @@ async function draw() {
   if (!clientId || !el) return
   const width = Math.min(400, Math.round(el.clientWidth))
   if (width < 200) return // not laid out yet (or an impossibly narrow box): wait for the next resize
-  const theme = document.documentElement.getAttribute('data-bs-theme') === 'dark' ? 'filled_black' : 'outline'
+  const theme = document.documentElement.getAttribute('data-bs-theme') === 'dark' ? 'outline_dark' : 'outline'
   const key = `${width}/${theme}`
   if (key === lastKey) return
   lastKey = key
@@ -73,7 +74,10 @@ onBeforeUnmount(() => {
   display: flex;
   justify-content: center;
   min-height: 2.75rem;
-  /* The iframe has its own colour-scheme: keep it transparent so a dark page does not show a white box around it. */
-  color-scheme: light dark;
+  /* Google's iframe document has no colour-scheme (= light). When the iframe element's used scheme differs from its
+     document's, the browser paints the iframe opaque: on a dark page that is a white box around the button (the
+     10 px side margins Google gives the iframe, and the corners of the pill). `light` here keeps the two equal, so
+     the iframe stays transparent in both themes. It only affects the iframe: the slot holds nothing else. */
+  color-scheme: light;
 }
 </style>
