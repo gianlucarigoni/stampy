@@ -168,6 +168,28 @@ export function check(name, pass, detail = '') {
 }
 export const section = (name) => console.log(`\n${name}`)
 
+// An exception must never end a script green (C30). `finish()` exits only after the current turn, so an exception still
+// rising through the script's `finally`, or thrown anywhere without a catch, reaches the handler below and counts as a ✘.
+// A script that only set `process.exitCode` in its catch also ends red.
+let finished = false
+function report() {
+  if (process.exitCode && ko === 0) check('script ran without exceptions', false, `process.exitCode = ${process.exitCode}, error above`)
+  console.log(`\nTOTAL: ✔ ${ok}  ✘ ${ko}`)
+  process.exit(ko === 0 ? 0 : 1)
+}
+process.on('uncaughtException', (e) => {
+  check('script ran without exceptions', false, e instanceof Error ? e.message.split('\n')[0] : String(e))
+  console.error(e)
+  if (!finished) {
+    try {
+      cleanup()
+    } catch (err) {
+      console.error('cleanup failed:', err.message)
+    }
+  }
+  report()
+})
+
 export async function finish(browser) {
   await browser?.close()
   try {
@@ -175,8 +197,8 @@ export async function finish(browser) {
   } catch (e) {
     console.error('cleanup failed:', e.message)
   }
-  console.log(`\nTOTAL: ✔ ${ok}  ✘ ${ko}`)
-  process.exit(ko === 0 ? 0 : 1)
+  finished = true
+  setTimeout(report, 0)
 }
 
 /**
