@@ -288,11 +288,25 @@ describe("GET /api/cards/mine", () => {
     });
 
     it("restituisce solo le card dell'utente autenticato", async () => {
-      const before = (await mine(a.token)).body;
-      const rb = await mine(b.token);
-      expect(rb.body.cards).toHaveLength(1);
-      expect(rb.body.cards[0]).toMatchObject({ venueId: venueA, rewardName: "Caffè gratis" });
-      expect((await mine(a.token)).body).toEqual(before);
+      // C31: la seconda risposta di A cade di proposito nel secondo successivo (prima capitava per caso).
+      const now = Date.now();
+      const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+      try {
+        const before = (await mine(a.token)).body;
+        const rb = await mine(b.token);
+        expect(rb.body.cards).toHaveLength(1);
+        expect(rb.body.cards[0]).toMatchObject({ venueId: venueA, rewardName: "Caffè gratis" });
+        clock.mockReturnValue(now + 1000);
+        // Il saveUrl è firmato a ogni chiamata con iat (secondi): si confrontano i claim senza iat.
+        const stable = (body: any) =>
+          body.cards.map(({ saveUrl, ...rest }: any) => {
+            const { iat, ...claims } = payload(saveUrl);
+            return { ...rest, saveUrl: claims };
+          });
+        expect(stable((await mine(a.token)).body)).toEqual(stable(before));
+      } finally {
+        clock.mockRestore();
+      }
     });
   });
 
