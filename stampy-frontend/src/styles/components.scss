@@ -126,6 +126,9 @@
     box-shadow: none;
   }
 }
+.app-field-control.is-date .form-control.is-invalid {
+  padding-right: 0.5rem; // no invalid icon on a date field (F32): the text keeps its room
+}
 .app-field-icon {
   position: absolute;
   top: 50%;
@@ -550,7 +553,7 @@
   padding: 0.5rem 0.875rem;
   color: var(--app-text);
   background: var(--app-surface);
-  border: 1.5px solid var(--app-field);
+  border: var(--app-field-bw) solid var(--app-field); // same stroke as the text fields (F33)
   border-radius: var(--bs-border-radius);
   font-family: inherit;
   font-size: 1rem;
@@ -565,8 +568,7 @@
     background: var(--app-surface-2);
   }
   &[aria-expanded="true"] {
-    border: 2px solid var(--app-text);
-    padding: calc(0.5rem - 0.5px) calc(0.875rem - 0.5px); // the thicker border does not move the text
+    border-color: var(--app-text); // open: darker border, same width (nothing moves)
   }
 }
 .app-select-value {
@@ -626,12 +628,24 @@
 .hist-presets {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-bottom: 0.75rem;
+  gap: 0 1rem;
+  margin: 0.25rem 0 0;
 }
-.hist-preset[aria-pressed="true"] {
-  background-color: var(--app-surface-2);
-  border: 2px solid var(--app-text);
+// Shortcuts, not choices (F33): plain text links under the dates, no border and no fill. The one that matches the
+// dates is dark, bold and has a check (never colour alone); the others are underlined links.
+.hist-preset.btn-link {
+  --bs-btn-padding-x: 0;
+  --bs-btn-border-width: 0; // the text starts exactly at the left edge of the fields
+  min-width: 2.75rem;
+  justify-content: flex-start; // not centred in the 44 px: the text lines up with the fields above
+  padding-inline: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  &[aria-pressed="true"] {
+    color: var(--app-text);
+    font-weight: 800;
+    text-decoration: none;
+  }
 }
 
 .hist-body {

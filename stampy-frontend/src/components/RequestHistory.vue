@@ -5,7 +5,6 @@ import { ApiError } from '@/api/client'
 import type { HistoryFilters, HistoryItem, HistoryPage, RequestStatus } from '@/api/endpoints'
 import AppAlert from '@/components/ui/AppAlert.vue'
 import AppButton from '@/components/ui/AppButton.vue'
-import AppChoiceGroup from '@/components/ui/AppChoiceGroup.vue'
 import AppEmptyState from '@/components/ui/AppEmptyState.vue'
 import AppField from '@/components/ui/AppField.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
@@ -347,7 +346,7 @@ function detail(i: HistoryItem): { text: string; prize?: boolean }[] {
   return parts
 }
 
-// Esito chips: "Tutti" + every status. A new outcome (e.g. "Premio") is one more entry here and in STATUSES.
+// Esito menu: "Tutti" + every status. A new outcome (e.g. "Premio") is one more entry here and in STATUSES.
 const statusOptions = computed(() => [{ value: '', label: 'Tutti' }, ...STATUSES.map((s) => ({ value: s, label: STATUS_FILTER_TEXT[s] }))])
 const venueOptions = computed(() => [{ value: '', label: 'Tutti i locali' }, ...venues.value.map((v) => ({ value: v.venueId, label: v.venueName }))])
 
@@ -404,7 +403,7 @@ const showVenueFilter = computed(() => props.audience === 'customer' && venues.v
   </ul>
 
   <form v-show="open" id="h-panel" class="card card-body hist-panel" novalidate @submit.prevent>
-    <AppChoiceGroup v-model="form.status" legend="Esito" :options="statusOptions" />
+    <AppSelect v-model="form.status" id="h-status" label="Esito" :options="statusOptions" />
     <AppSelect v-if="showVenueFilter" v-model="form.venueId" id="h-venue" label="Locale" :options="venueOptions" />
     <fieldset>
       <legend class="form-label">Timbri</legend>
@@ -419,21 +418,6 @@ const showVenueFilter = computed(() => props.audience === 'customer' && venues.v
     </fieldset>
     <fieldset>
       <legend class="form-label">Periodo</legend>
-      <div class="hist-presets">
-        <AppButton
-          v-for="p in presets"
-          :key="p.id"
-          variant="secondary"
-          class="hist-preset"
-          compact
-          :block="false"
-          :icon="p.active ? 'check' : undefined"
-          :aria-pressed="p.active"
-          @click="applyPreset(p)"
-        >
-          {{ p.label }}
-        </AppButton>
-      </div>
       <div class="hist-pair">
         <AppField v-model="form.from" id="h-from" label="Dal" no-reserve type="date" :max="today" :invalid="errors.from" aria-describedby="h-period-msg" />
         <AppField v-model="form.to" id="h-to" label="Al" no-reserve type="date" :min="form.from || undefined" :max="today" :invalid="errors.to" aria-describedby="h-period-msg" />
@@ -441,6 +425,21 @@ const showVenueFilter = computed(() => props.audience === 'customer' && venues.v
       <div v-if="errors.period" id="h-period-msg" class="app-field-msg is-error">
         <AppIcon name="warning-circle-fill" :size="18" />
         <span role="alert">{{ errors.period }}</span>
+      </div>
+      <!-- Shortcuts for the two dates, not a filter of their own: text links, the matching one is bold with a check. -->
+      <div class="hist-presets" role="group" aria-label="Scorciatoie per il periodo">
+        <AppButton
+          v-for="p in presets"
+          :key="p.id"
+          variant="link"
+          class="hist-preset"
+          :block="false"
+          :icon="p.active ? 'check' : undefined"
+          :aria-pressed="p.active"
+          @click="applyPreset(p)"
+        >
+          {{ p.label }}
+        </AppButton>
       </div>
     </fieldset>
   </form>

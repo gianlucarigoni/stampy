@@ -39,7 +39,8 @@ defineExpose({ focus: () => input.value?.focus(), el: input })
 <template>
   <div class="app-field">
     <label :for="inputId" class="form-label">{{ label }}</label>
-    <div class="app-field-control" :class="{ 'is-invalid-field': isInvalid }">
+    <!-- A date input has its own picker icon: the invalid icon would cover the text, so it is left out there (danger border, bar and message below still say it). -->
+    <div class="app-field-control" :class="{ 'is-invalid-field': isInvalid, 'is-date': $attrs.type === 'date' }">
       <input
         v-bind="$attrs"
         :id="inputId"
@@ -51,7 +52,7 @@ defineExpose({ focus: () => input.value?.focus(), el: input })
         :aria-invalid="isInvalid ? 'true' : undefined"
         :aria-describedby="hasMessage ? messageId : ($attrs['aria-describedby'] as string | undefined)"
       />
-      <AppIcon v-if="isInvalid" name="warning-circle-fill" :size="22" class="app-field-icon" />
+      <AppIcon v-if="isInvalid && $attrs.type !== 'date'" name="warning-circle-fill" :size="22" class="app-field-icon" />
     </div>
     <div :id="messageId" class="app-field-msg" :class="{ 'is-reserved': !noReserve, 'is-error': !!error }">
       <template v-if="error">
