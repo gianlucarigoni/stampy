@@ -40,6 +40,13 @@ then wait. Do not discover it from the script's error.
 # e.g. .claude/scripts/worktree-start.sh b3 cors-origin feat 12
 ```
 
+The script installs dependencies and migrates a new database: it often takes **more than 120 s**, the default Bash
+timeout. Run it with a timeout of **600000 ms** (10 minutes) so it stays in the foreground and you see its exit code.
+If it still ends up in the background, wait for its completion notification and read the exit code before doing
+anything else in the worktree.
+
+The worktree's backend `.env` gets `OTP_PROVIDER=console`: from a worktree no real email is ever sent. Do not change it.
+
 Result: worktree in `../stampy-wt/<id>`, branch `<type>/<id>-<slug>`, database `stampy_wt_<id>`, ports and
 `DATABASE_URL` written in the worktree's `.env`, report template at `docs/reports/<id>-<slug>.md`, and the
 issue moved to `In Progress` if you passed its number. If the task has no issue, omit the number and say so.
