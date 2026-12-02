@@ -1,13 +1,10 @@
 // Invio del codice di accesso (issue #36 / T2): casi normali e limite, con screenshot.
 //   OTP_PROVIDER=console npm run dev   (MAI "both"/"gmail": manderebbe email vere)
 //   E2E_APP_URL=http://localhost:<web port> E2E_DB=<db del worktree> node e2e/email-request.mjs
-// Screenshot in docs/reports/t2-screenshots/ (E2E_SHOTS per cambiare cartella).
-import { mkdirSync } from 'node:fs'
-import { resolve } from 'node:path'
-import { APP, check, finish, openBrowser, psql, section } from './lib.mjs'
+// Screenshot in shotsDir() di lib.mjs: E2E_SHOTS, altrimenti e2e/shots/ (ignorata da git).
+import { APP, check, finish, openBrowser, psql, section, shotsDir } from './lib.mjs'
 
-const SHOTS = resolve(process.env.E2E_SHOTS ?? '../docs/reports/t2-screenshots')
-mkdirSync(SHOTS, { recursive: true })
+const SHOTS = shotsDir()
 const RUN = Date.now().toString(36)
 const emails = []
 const mail = (tag) => {

@@ -10,6 +10,7 @@ import AppAlert from '@/components/ui/AppAlert.vue'
 import AppIconButton from '@/components/ui/AppIconButton.vue'
 import AppMenu, { type MenuItem } from '@/components/ui/AppMenu.vue'
 import { useAuth } from '@/composables/useAuth'
+import { requestOrigin } from '@/utils/requestOrigin'
 
 const route = useRoute()
 const router = useRouter()
@@ -60,9 +61,13 @@ const menuItems = computed<MenuItem[]>(() => {
 // Back control: only on the history and profile pages, always at the same spot. Staff go to the
 // queue of the venue. A customer has no home screen: from the history back goes to the profile;
 // from the profile, to the page they opened it from (not `router.back()`: every filter change is
-// a history entry, back would only undo a filter).
+// a history entry, back would only undo a filter). A request opened from the customer history (F23) goes back to it with
+// `router.back()`: same filters, and the history gives the focus back to that row. The state is read again on every
+// navigation (`route.fullPath`): `window.history.state` is not reactive.
+const requestFromHistory = computed(() => route.name === 'request' && !!route.fullPath && requestOrigin()?.from === 'history')
 const showBack = computed(
   () =>
+    requestFromHistory.value ||
     route.name === 'history' ||
     route.name === 'profile' ||
     route.name === 'settings' ||
@@ -76,7 +81,8 @@ const stopOrigin = router.afterEach((to, from) => {
 })
 onBeforeUnmount(stopOrigin)
 function goBack() {
-  if (route.name === 'staff-history') router.push({ name: 'staff-queue', params: { venueId: staffVenueId.value! } })
+  if (requestFromHistory.value) router.back()
+  else if (route.name === 'staff-history') router.push({ name: 'staff-queue', params: { venueId: staffVenueId.value! } })
   else if (route.name === 'history') router.push({ name: 'profile' })
   else if (route.name === 'delete-account') router.push({ name: 'settings' })
   else router.push(profileOrigin ?? { name: 'no-venue' })

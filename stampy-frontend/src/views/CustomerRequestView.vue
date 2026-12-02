@@ -15,7 +15,7 @@ import AppEmptyState from '@/components/ui/AppEmptyState.vue'
 import { usePolling } from '@/composables/usePolling'
 import { newStampCount } from '@/utils/code'
 import { isRewardSeen, markRewardSeen } from '@/utils/seenStorage'
-import { readTab } from '@/utils/tabStorage'
+import { requestOrigin } from '@/utils/requestOrigin'
 
 const props = defineProps<{ requestId: string }>()
 
@@ -38,8 +38,11 @@ const fresh = ref(false)
 let rewardTimer: ReturnType<typeof setTimeout> | undefined
 onBeforeUnmount(() => clearTimeout(rewardTimer))
 
-// Saved by the visit page; null if this tab never went through it.
-const venueId = readTab<string>(`stampy.request.${props.requestId}`)
+// How this page was entered (router state, F23). "Richiedi di nuovo" only from the visit flow (a reload keeps it); from
+// the history the page is a record: no new stamps animation, no reward dialog, no current balance.
+const origin = requestOrigin()
+const venueId = origin?.from === 'visit' ? origin.venueId : null
+const fromHistory = origin?.from === 'history'
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -52,10 +55,10 @@ async function refresh(): Promise<boolean> {
       result.status === 'pending'
         ? { kind: 'pending', balance: result }
         : { kind: 'closed', result }
-    if (result.status === 'approved' && wasPending && (result.stampsAdded ?? 0) > 0) fresh.value = true
+    if (result.status === 'approved' && wasPending && !fromHistory && (result.stampsAdded ?? 0) > 0) fresh.value = true
     // Real data from the backend only. Dismissal is remembered per request (localStorage).
     const shouldOpen =
-      result.status === 'approved' && (result.rewardsRedeemed ?? 0) > 0 && !isRewardSeen(props.requestId)
+      !fromHistory && result.status === 'approved' && (result.rewardsRedeemed ?? 0) > 0 && !isRewardSeen(props.requestId)
     if (!shouldOpen) {
       rewardOpen.value = false
     } else if (!rewardOpen.value) {
@@ -147,6 +150,17 @@ onMounted(load)
     </StampCard>
   </div>
 
+  <!-- From the history (F23): only the outcome of that request. Not the current balance, not "Premio disponibile". -->
+  <AppCard v-else-if="closed && closed.status === 'approved' && fromHistory">
+    <div class="page-stack">
+      <p v-if="closed.venueName" class="stamp-card-venue mb-0">{{ closed.venueName }}</p>
+      <AppAlert v-if="redeemed > 0" type="prize" class="mb-0" :title="`${redeemed > 1 ? `${redeemed} premi riscattati` : 'Premio riscattato'}${rewardName(closed) ? `: ${rewardName(closed)}` : ''}`" />
+      <AppAlert type="success" class="mb-0" title="Richiesta approvata">
+        <span v-if="(closed.stampsAdded ?? 0) > 0" class="plus-line"><em>+{{ closed.stampsAdded }}</em> {{ closed.stampsAdded === 1 ? 'timbro' : 'timbri' }}</span>
+      </AppAlert>
+    </div>
+  </AppCard>
+
   <div v-else-if="closed && closed.status === 'approved'" class="page-stack" aria-live="polite">
     <!-- The prize outlives its dialog: this trace stays after "Perfetto" (P-5, K-5). -->
     <AppAlert v-if="redeemed > 0" type="prize" :title="`${redeemed > 1 ? `${redeemed} premi riscattati` : 'Premio riscattato'}${rewardName(closed) ? `: ${rewardName(closed)}` : ''}`">
@@ -179,6 +193,7 @@ onMounted(load)
       </AppAlert>
       <p class="code-line" style="margin: 0">Codice card: <CodeText :code="closed.publicCode" /></p>
       <AppButton v-if="venueId" icon="arrow-clockwise" @click="askAgain">Richiedi di nuovo</AppButton>
+      <p v-else-if="fromHistory" class="t-lede mb-0">Per una nuova richiesta avvicina il telefono al tag o inquadra il QR.</p>
       <p v-else class="t-lede mb-0">Avvicina di nuovo il telefono al tag del locale per fare una nuova richiesta.</p>
     </div>
   </AppCard>

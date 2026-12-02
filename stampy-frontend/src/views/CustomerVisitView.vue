@@ -11,7 +11,6 @@ import AppCard from '@/components/ui/AppCard.vue'
 import AppEmptyState from '@/components/ui/AppEmptyState.vue'
 import { useCountdown } from '@/composables/useCountdown'
 import { formatWait } from '@/utils/format'
-import { writeTab } from '@/utils/tabStorage'
 
 const props = defineProps<{ venueId: string }>()
 
@@ -73,10 +72,14 @@ async function runVisit(requestStamp = false) {
         rewardName: result.rewardName,
       }
     } else {
-      // GET /requests/:id does not return the venue (BACKLOG B15): the request page needs it
-      // to offer "try again", so it is kept for this tab.
-      writeTab(`stampy.request.${result.requestId}`, props.venueId)
-      await router.replace({ name: 'request', params: { requestId: result.requestId } })
+      // GET /requests/:id does not return the venue (BACKLOG B15): the request page needs it to offer "Richiedi di
+      // nuovo". It travels in the router state of this entry (F23): only the visit flow shows the button, a reload
+      // keeps it, the history or a new tab never do.
+      await router.replace({
+        name: 'request',
+        params: { requestId: result.requestId },
+        state: { from: 'visit', venueId: props.venueId },
+      })
     }
   } catch (err) {
     showFailure(err)

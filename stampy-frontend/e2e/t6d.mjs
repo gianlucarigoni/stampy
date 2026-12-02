@@ -1,10 +1,9 @@
 // Staff queue checklist (T6-D, rewritten for F11: compact cards, 4 s "Annulla", Scaduta / Già gestita, venue chip).
 // npm run dev, then from stampy-frontend/:   E2E_APP_URL=http://localhost:<web port> node e2e/t6d.mjs
-// Screenshots go to E2E_SHOTS (default: the OS temp dir).
-import { tmpdir } from 'node:os'
-import { APP, psql as sql, cardCount, check, cleanup, createFixtures, eventsOf, finish, newUser, openBrowser, openRequest, pageFor, queueAnchorScenario, section, setCard } from './lib.mjs'
+// Screenshots go to shotsDir() (E2E_SHOTS, default e2e/shots/, ignored by git).
+import { APP, psql as sql, cardCount, check, cleanup, createFixtures, eventsOf, finish, newUser, openBrowser, openRequest, pageFor, queueAnchorScenario, section, setCard, shotsDir } from './lib.mjs'
 
-const SHOTS = process.env.E2E_SHOTS ?? tmpdir()
+const SHOTS = shotsDir()
 const api = (path, token, method = 'GET', body) =>
   fetch(`${APP}/api${path}`, { method, headers: { Cookie: `sid=${token}`, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined })
 const overflow = (p) => p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)

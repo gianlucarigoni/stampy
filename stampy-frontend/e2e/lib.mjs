@@ -3,10 +3,19 @@
 // Needs `npm run dev` (backend + frontend) and the `stampy-db` container. DEV DATABASE ONLY.
 import { execSync } from 'node:child_process'
 import crypto from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 
 export const APP = process.env.E2E_APP_URL ?? 'http://localhost:5173'
+
+// The one folder every script writes screenshots to: E2E_SHOTS if set, otherwise `e2e/shots/` next to this file
+// (ignored by git in stampy-frontend/.gitignore, whatever the current directory). Never a tracked folder.
+export function shotsDir() {
+  const dir = process.env.E2E_SHOTS || fileURLToPath(new URL('./shots/', import.meta.url))
+  mkdirSync(dir, { recursive: true })
+  return dir
+}
 
 // The DB comes from the worktree's own `.env` (DATABASE_URL), the same one the API under test uses:
 // fixtures and API must share one DB. `E2E_DB` overrides it. No silent default to `stampy_dev`.
@@ -168,6 +177,28 @@ export function check(name, pass, detail = '') {
 }
 export const section = (name) => console.log(`\n${name}`)
 
+// An exception must never end a script green (C30). `finish()` exits only after the current turn, so an exception still
+// rising through the script's `finally`, or thrown anywhere without a catch, reaches the handler below and counts as a ✘.
+// A script that only set `process.exitCode` in its catch also ends red.
+let finished = false
+function report() {
+  if (process.exitCode && ko === 0) check('script ran without exceptions', false, `process.exitCode = ${process.exitCode}, error above`)
+  console.log(`\nTOTAL: ✔ ${ok}  ✘ ${ko}`)
+  process.exit(ko === 0 ? 0 : 1)
+}
+process.on('uncaughtException', (e) => {
+  check('script ran without exceptions', false, e instanceof Error ? e.message.split('\n')[0] : String(e))
+  console.error(e)
+  if (!finished) {
+    try {
+      cleanup()
+    } catch (err) {
+      console.error('cleanup failed:', err.message)
+    }
+  }
+  report()
+})
+
 export async function finish(browser) {
   await browser?.close()
   try {
@@ -175,8 +206,8 @@ export async function finish(browser) {
   } catch (e) {
     console.error('cleanup failed:', e.message)
   }
-  console.log(`\nTOTAL: ✔ ${ok}  ✘ ${ko}`)
-  process.exit(ko === 0 ? 0 : 1)
+  finished = true
+  setTimeout(report, 0)
 }
 
 /**
@@ -275,8 +306,7 @@ export async function queueAnchorScenario(browser, { width, height = 760, scheme
   const belowAfter = await top(ids[3])
   check(`${label}: the cards below go up (${below.toFixed(0)} → ${belowAfter.toFixed(0)})`, belowAfter < below - 50)
   check(`${label}: no horizontal scroll`, !(await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)))
-  const shots = process.env.E2E_SHOTS
-  if (shots) await p.screenshot({ path: `${shots}/queue-anchor-${width}-${scheme}.png` })
+  await p.screenshot({ path: `${shotsDir()}/queue-anchor-${width}-${scheme}.png` })
   await ctx.close()
   for (const q of await queue()) await api(`/venues/${venueId}/requests/${q.requestId}/reject`, 'POST') // leave nothing pending
 }
