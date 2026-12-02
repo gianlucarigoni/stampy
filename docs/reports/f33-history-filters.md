@@ -1,7 +1,7 @@
-# Report: f33 — history-filters-restyle
+# Report: f33 — history-filters
 
 - **Issue:** nessuna (la crea il proprietario). `f33` verificato libero: l'ultimo id in `BACKLOG.md` è F32 e `gh issue list --state all` arriva a F31 (#120).
-- **Branch:** feat/f33-history-filters-restyle
+- **Branch:** feat/f33-history-filters (ricreato sullo slot 2: il primo worktree, branch `feat/f33-history-filters-restyle`, stava sullo slot 1, dove `cors-origin.test.ts` fallisce sempre per C27; il branch vecchio resta, da cancellare)
 - **Data:** 2026-12-02
 
 ## Obiettivo
@@ -45,9 +45,9 @@ data non è più coperto dall'icona (F32), tutti i controlli del pannello hanno 
 
 - File: `stampy-frontend/src/components/RequestHistory.vue`, `src/components/ui/AppField.vue`, `src/styles/components.scss`, `src/styles/stampy.scss`,
   `e2e/history.mjs`, questo report e `docs/reports/f33-screens/` (5 PNG: chiaro e scuro, 360/390 px: pannello aperto, Esito aperto, errore di data, preset attivo).
-- Backend invariato: nessun test backend toccato né rieseguito (baseline 528).
+- Backend invariato: nessun test backend toccato. `/verify` sullo slot 2: **528 → 528 ✔, 0 ✘** (sullo slot 1 dava 527 ✔ e 1 ✘ per C27, vedi «Problemi di ambiente»).
 - `npm run type-check` e `npm run build` puliti.
-- `e2e/history.mjs`: 105 → **118 ✔, 0 ✘** (due esecuzioni consecutive, nessun timeout al primo avvio). I passi sui chip dell'Esito sono ora passi su `AppSelect`
+- `e2e/history.mjs`: 105 → **118 ✔, 0 ✘** (tre esecuzioni, l'ultima sullo slot 2 dopo la ricreazione; nessun timeout al primo avvio). I passi sui chip dell'Esito sono ora passi su `AppSelect`
   (apertura, Invio/↑/↓/Home/End/lettera/Esc, focus di ritorno, clic fuori, scelta); nuovi controlli: nessun radio nel pannello, bordo uguale, preset
   senza bordo/fondo e sottolineati, allineati ai campi, spunta e nessuna sottolineatura da attivo, nessuna icona sul campo data non valido, pannello sopra la piega.
 - Altri e2e che citano storico/`AppField`: `customer-area.mjs` 79 ✔, `account-delete.mjs` 21 ✔, `display-name.mjs` 16 ✔ (0 ✘ ovunque).
@@ -73,7 +73,13 @@ data non è più coperto dall'icona (F32), tutti i controlli del pannello hanno 
 
 ## Problemi di ambiente
 
-Nessuno. `worktree-start.sh` senza numero di issue: nessun avviso.
+- **C27 si è ripresentato.** Il primo worktree ha preso lo slot 1 (web 5174) e `/verify` ha dato 527 ✔ e 1 ✘
+  (`cors-origin.test.ts` › «l'origin extra è davvero configurata e diversa da APP_ORIGIN»: `expected 'http://localhost:5174' not to be 'http://localhost:5174'`).
+  Su indicazione del proprietario («Rifai sullo slot 2») ho fatto il commit sul branch `feat/f33-history-filters-restyle`, fermato i server per porta e
+  rimosso worktree, database `stampy_wt_f33` e file di slot (gli stessi passi del punto 6 di `worktree-finish.sh`; il branch resta). Poi ho tenuto occupata la porta 5174
+  con un server temporaneo, così `worktree-start.sh f33 history-filters feat` ha preso lo slot 2 (3002/5175). Infine ho portato il commit sul nuovo branch con un fast-forward.
+  Lo slug è diverso perché il branch vecchio esiste ancora e lo script lo rifiuta. **Proposta:** risolvere C27 (ricavare `EXTRA` da una porta diversa da `APP_ORIGIN`), così nessun agente deve rifare il worktree.
+- `worktree-start.sh` senza numero di issue: nessun avviso.
 
 ## Cosa ho capito e cosa no
 
