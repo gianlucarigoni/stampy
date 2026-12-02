@@ -46,13 +46,17 @@ try {
     check('bad link: always a way out', (await page.getByRole('link', { name: 'Vai alla pagina iniziale' }).count()) === 1)
     await audit(page, 'bad link')
 
+    const answered = page.waitForResponse((r) => r.url().includes('/api/requests/mine'))
     await page.goto(`${APP}/profile`)
+    await answered
     const pencil = page.getByRole('button', { name: 'Modifica nome' })
     await pencil.waitFor()
     check('profile: pencil is 44x44 and the inline form / deletion are gone', await page.evaluate(() => {
       const b = document.querySelector('button[aria-label="Modifica nome"]').getBoundingClientRect()
       return Math.round(b.width) === 44 && Math.round(b.height) === 44 && !document.querySelector('#display-name') && !/Elimina/.test(document.body.innerText)
     }))
+    await page.locator('.profile-history-skeleton').waitFor({ state: 'detached' })
+    check('profile: a card but no requests, so no «Storico richieste» (F27)', (await page.getByText('Storico richieste').count()) === 0)
     await audit(page, 'profile')
     await pencil.click()
     await page.getByRole('dialog', { name: 'Modifica nome' }).waitFor()

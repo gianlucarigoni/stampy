@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { getMyCards, getMyVenues, type MyCard } from '@/api/endpoints'
+import { getMyCards, getMyHistory, type MyCard } from '@/api/endpoints'
 import BrandCard from '@/components/BrandCard.vue'
 import EditNameDialog from '@/components/EditNameDialog.vue'
 import AppAlert from '@/components/ui/AppAlert.vue'
@@ -25,8 +25,10 @@ function startEditing() {
   editing.value = true
 }
 
-// Until the roles are known (`null`) the history row is a placeholder: nothing appears and then disappears (21 §5.5).
-const isMember = ref<boolean | null>(null)
+// F27: the history card is shown to anyone (customer, staff, owner) with at least one request as a customer. Until the
+// answer is known (`null`) it is a placeholder; on a network error it is simply left out (it comes back on reload).
+// `GET /requests/mine` counts the requests of archived venues too, which `GET /cards/mine` leaves out.
+const hasHistory = ref<boolean | null>(null)
 const cards = ref<MyCard[] | null>(null) // null = loading or failed
 const cardsError = ref(false)
 
@@ -38,13 +40,11 @@ function loadCards() {
     .catch(() => (cardsError.value = true))
 }
 
-onMounted(async () => {
+onMounted(() => {
   loadCards()
-  try {
-    isMember.value = (await getMyVenues()).venues.length > 0
-  } catch {
-    isMember.value = false /* the 403 from the server is the real check */
-  }
+  getMyHistory({ limit: 1 })
+    .then((page) => (hasHistory.value = page.total > 0))
+    .catch(() => (hasHistory.value = false))
 })
 
 const cardsLoading = computed(() => cards.value === null && !cardsError.value)
@@ -64,22 +64,31 @@ const cardsLoading = computed(() => cards.value === null && !cardsError.value)
     </AppCard>
     <EditNameDialog :open="editing" @close="onNameClosed" />
 
-    <!-- The customer history is for customers: owners and staff see their venue's history from the menu. -->
-    <AppCard v-if="isMember === false" :to="{ name: 'history' }"><span class="fw-semibold">Storico richieste</span></AppCard>
-    <AppCard v-else-if="isMember === null" aria-busy="true">
+    <!-- Only the user's own requests as a customer: a venue's history stays in the staff menu. -->
+    <AppCard v-if="hasHistory" :to="{ name: 'history' }"><span class="fw-semibold">Storico richieste</span></AppCard>
+    <div v-else-if="hasHistory === null" class="card app-card profile-history-skeleton" aria-busy="true">
       <span class="app-skeleton-line" style="width: 50%; height: 1.125rem" />
-    </AppCard>
+    </div>
 
     <!-- One card per venue, with the venue's real branding (BACKLOG B30). -->
     <h2 class="section-title">Le tue card</h2>
-    <AppCard v-if="cardsLoading" aria-busy="true">
-      <div class="profile-card-skeleton">
-        <span class="app-skeleton-line" style="width: 100%; height: 6rem" />
-        <span class="app-skeleton-line" style="width: 60%; height: 1.125rem" />
-        <span class="app-skeleton-line" style="width: 100%; height: 3.125rem" />
+    <!-- F36: same geometry as a BrandCard front (header, status pill, one row of 10 stamps), so nothing jumps. -->
+    <div v-if="cardsLoading" class="brand-card-skeleton" aria-busy="true">
+      <div class="brand-card-id brand-card-head">
+        <span class="app-skeleton-line brand-card-skeleton-logo" />
+        <div class="brand-card-names">
+          <span class="app-skeleton-line" style="width: 60%; height: 1.125rem" />
+          <span class="app-skeleton-line" style="width: 40%; height: 0.875rem; margin-top: 0.375rem" />
+        </div>
+      </div>
+      <div class="brand-card-body">
+        <span class="app-skeleton-line" style="width: 8rem; height: 2rem" />
+        <div class="brand-card-stamps" style="--cols: 10">
+          <span v-for="n in 10" :key="n" class="brand-card-slot" />
+        </div>
       </div>
       <span class="visually-hidden" role="status">Carico le tue card…</span>
-    </AppCard>
+    </div>
     <AppCard v-else-if="cardsError">
       <div class="page-stack">
         <AppAlert type="error" title="Non siamo riusciti a caricare le tue card">Controlla la connessione e riprova.</AppAlert>

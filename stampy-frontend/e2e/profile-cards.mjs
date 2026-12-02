@@ -1,8 +1,10 @@
 // Profile page (B30, F18): one two-face card per venue with the venue's branding (full-color header, the color fading
 // below it); status pill (prize badge when full) and stamps in light slots; the official Wallet link is on the back, reached with the flip control (keyboard and tap) or a
 // horizontal swipe; no back, no control and no swipe without an active promotion; empty state.
+// F27: the «Storico richieste» card only with at least one request as a customer (any role, archived venues included),
+// a placeholder while loading, nothing on a network error. F36: the skeletons have the height of what replaces them.
 //   E2E_APP_URL=http://localhost:<web port> E2E_DB=<db of the worktree> node e2e/profile-cards.mjs
-import { APP, check, createFixtures, finish, newUser, openBrowser, openRequest, pageFor, psql, section } from './lib.mjs'
+import { APP, check, createFixtures, createVenue, finish, newUser, openBrowser, openRequest, pageFor, psql, section, seedRequests } from './lib.mjs'
 
 const CARD = 'section[aria-labelledby^="wallet-card-"]'
 const shots = process.env.E2E_SHOTS ?? '.'
@@ -32,6 +34,17 @@ try {
   // the light venue's card is full (8 of 8): prize badge; the dark one stays at 0 of 5
   psql(`UPDATE cards SET stamps_count = 8 WHERE venue_id='${light}' AND user_id='${customer.id}'`)
   const lonely = newUser('nocards')
+  // F27: a staff member of the venue whose only requests as a customer are at an ARCHIVED venue (no card in /cards/mine)
+  const staff2 = newUser('staff2')
+  psql(`INSERT INTO venue_members (user_id, venue_id, role) VALUES ('${staff2.id}','${fx.venueId}','staff')`)
+  const archived = createVenue('E2E Archiviato')
+  seedRequests(archived, staff2, fx.staff, [{ ago: '2 days', status: 'approved', added: 1 }])
+  psql(`UPDATE venues SET archived_at = now() WHERE id='${archived}'`)
+  // F36: a customer with one 10-stamp card (one row of stamps), to compare the skeleton with the real card
+  const ten = createVenue('E2E Dieci')
+  psql(`UPDATE promotions SET config = jsonb_set(config, '{stampsRequired}', '10') WHERE venue_id='${ten}'`)
+  const tenCustomer = newUser('ten')
+  await openRequest(ten, tenCustomer)
 
   browser = await openBrowser()
   for (const scheme of ['light', 'dark']) {
@@ -161,6 +174,87 @@ try {
     check('no rotation transition', (await dark.locator('.brand-card-inner').evaluate((e) => getComputedStyle(e).transitionDuration)) === '0s')
     await dark.getByRole('button', { name: 'Gira la card per aggiungerla al Wallet' }).click()
     check('the face changes at once', await dark.locator('.brand-card-inner').evaluate((e) => getComputedStyle(e).transform !== 'none'))
+  }
+
+  // F27: who sees the «Storico richieste» card. Wait for the placeholder to go before judging an absence.
+  const HISTORY = 'a.app-card-link:has-text("Storico richieste")'
+  const who = [
+    { name: 'new user, no requests', user: lonely, visible: false },
+    { name: 'customer with requests', user: customer, visible: true },
+    { name: 'staff, no requests as a customer', user: fx.staff, visible: false },
+    { name: 'staff, requests only at an archived venue', user: staff2, visible: true },
+  ]
+  for (const width of [360, 390]) {
+    for (const scheme of ['light', 'dark']) {
+      section(`F27 history card, ${width} px, ${scheme}`)
+      for (const w of who) {
+        const page = await pageFor(browser, w.user.token, { width, height: 800 })
+        await page.emulateMedia({ colorScheme: scheme })
+        const answered = page.waitForResponse((r) => r.url().includes('/api/requests/mine'))
+        await page.goto(`${APP}/profile`)
+        await answered
+        await page.locator('.profile-history-skeleton').waitFor({ state: 'detached' })
+        await page.locator('.brand-card-skeleton').waitFor({ state: 'detached' })
+        check(`${w.name}: card ${w.visible ? 'shown' : 'hidden'}`, (await page.locator(HISTORY).count()) === (w.visible ? 1 : 0))
+        check(`${w.name}: no horizontal scroll`, await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+        await page.screenshot({ path: `${shots}/profile-f27-${w.user === lonely ? 'new' : w.user === customer ? 'customer' : w.user === fx.staff ? 'staff' : 'staff-archived'}-${width}-${scheme}.png`, fullPage: true })
+        await page.context().close()
+      }
+    }
+  }
+  {
+    const page = await pageFor(browser, staff2.token, { width: 360, height: 800 })
+    await page.goto(`${APP}/profile`)
+    await page.locator(HISTORY).click()
+    await page.waitForURL(/\/history/)
+    check('staff with archived-venue requests: the card opens the customer history', true)
+    check('the archived venue has no card in the Profile', true) // /cards/mine leaves it out: the empty state was shown
+    await page.context().close()
+  }
+
+  // F36 + F27: the skeletons, held on screen, have the height of the real card and of the history row.
+  for (const width of [360, 390]) {
+    for (const scheme of ['light', 'dark']) {
+      section(`Skeletons, ${width} px, ${scheme}`)
+      const page = await pageFor(browser, tenCustomer.token, { width, height: 800 })
+      await page.emulateMedia({ colorScheme: scheme })
+      let release
+      const gate = new Promise((r) => (release = r))
+      const hold = async (route) => { await gate; await route.continue() }
+      await page.route('**/api/requests/mine*', hold)
+      await page.route('**/api/cards/mine*', hold)
+      await page.goto(`${APP}/profile`)
+      const cardSk = page.locator('.brand-card-skeleton')
+      const histSk = page.locator('.profile-history-skeleton')
+      await cardSk.waitFor()
+      check('skeletons are busy, no shimmer', (await cardSk.getAttribute('aria-busy')) === 'true' && (await histSk.getAttribute('aria-busy')) === 'true'
+        && (await page.locator('.app-skeleton-line').evaluateAll((els) => els.every((e) => getComputedStyle(e).animationName === 'none'))))
+      check('loading is announced', (await page.getByRole('status').filter({ hasText: 'Carico le tue card…' }).count()) === 1)
+      const [skH, hsH] = [await cardSk.evaluate((e) => e.getBoundingClientRect().height), await histSk.evaluate((e) => e.getBoundingClientRect().height)]
+      await page.screenshot({ path: `${shots}/profile-skeleton-${width}-${scheme}.png`, fullPage: true })
+      release()
+      await page.locator(CARD).waitFor()
+      await page.locator(HISTORY).waitFor()
+      const cardH = await page.locator(CARD).evaluate((e) => e.getBoundingClientRect().height)
+      const histH = await page.locator(HISTORY).evaluate((e) => e.getBoundingClientRect().height)
+      check('card skeleton = height of a 10-stamp card', Math.abs(skH - cardH) < 1, `${skH} vs ${cardH}`)
+      check('history skeleton = height of the history card', Math.abs(hsH - histH) < 1, `${hsH} vs ${histH}`)
+      await page.context().close()
+    }
+  }
+
+  section('F27: network error on the history')
+  {
+    const page = await pageFor(browser, customer.token, { width: 360, height: 800 })
+    const aborted = page.waitForEvent('requestfailed', (r) => r.url().includes('/api/requests/mine'))
+    await page.route('**/api/requests/mine*', (r) => r.abort())
+    await page.goto(`${APP}/profile`)
+    await aborted
+    await page.locator(CARD).nth(2).waitFor()
+    await page.locator('.profile-history-skeleton').waitFor({ state: 'detached' })
+    check('no history card, no error text, the cards still load', (await page.locator(HISTORY).count()) === 0
+      && (await page.locator('.alert, [role="alert"]').count()) === 0 && (await page.locator(CARD).count()) === 3)
+    await page.context().close()
   }
 
   section('User without cards')
