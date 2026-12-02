@@ -4,6 +4,8 @@
 // F21: the Timbri fieldset exists only with Esito "Approvate"; leaving it clears values, chip and error.
 // F20 → F33: Esito and Locale are AppSelect (listbox); period shortcuts are text links; date fields, same stroke on every control.
 // F22: Esito "Premio" (after "Approvate") → status=approved&reward=true; Timbri stays; chip "Esito: Premio" with the gift icon.
+// F23: customer rows are links to /r/:id (state from=history): no "Richiedi di nuovo", no reward dialog, no current balance;
+//   "Indietro" = router.back() with the same filters and the focus on that row; staff rows stay plain.
 //   npm run dev, then from stampy-frontend/:   E2E_APP_URL=http://localhost:<port> node e2e/history.mjs
 import { APP, check, cleanup, createFixtures, createVenue, finish, openBrowser, pageFor, section, seedRequests } from './lib.mjs'
 
@@ -50,6 +52,7 @@ try {
   check('footer "Mostrate 25 di 61"', (await staff.getByText('Mostrate 25 di 61').count()) === 1)
   const days = await staff.locator('.hist-day-title').allInnerTexts()
   check('day headings start with "Oggi", "Ieri"', days[0] === 'Oggi' && days[1] === 'Ieri', days.slice(0, 3).join('|'))
+  check('F23: staff rows are not links', (await staff.locator('li[data-row] a').count()) === 0)
   check('rows show the card code, not a table', (await staff.locator('table').count()) === 0 && (await rowsEl().first().locator('.hist-code').count()) === 1)
   const prize = staff.locator('li.is-prize').first()
   check('prize row: chip "Premio" and the reward name', (await prize.innerText()).includes('Premio') && (await prize.innerText()).includes('Caffè E2E'), await prize.innerText())
@@ -418,6 +421,85 @@ try {
   await noPrize.getByRole('heading', { name: 'Nessun risultato' }).waitFor()
   check('customer with no rewards → empty state "Nessuna richiesta con premio per questi filtri." + "Azzera filtri"', (await noPrize.getByText('Nessuna richiesta con premio per questi filtri.').count()) === 1 && (await noPrize.getByRole('button', { name: 'Azzera filtri' }).count()) === 1 && noPrizeReqs.every((u) => /reward=true/.test(u)), noPrizeReqs.join(' '))
   check('the other empty states keep their text', (await noPrize.getByText('Nessun risultato con questi filtri.').count()) === 0)
+
+  section('F23: customer rows open /r/:id from the history')
+  const links = own.locator('li[data-row] a.hist-link')
+  const idOf = async (a) => (await a.getAttribute('href')).split('/r/')[1]
+  const activeRequest = () => own.evaluate(() => document.activeElement?.getAttribute('data-request') ?? '')
+  const backBtn = own.getByRole('button', { name: 'Indietro' })
+  await own.goto(`${APP}/history`)
+  await ownRows.first().waitFor()
+  check('every customer row is one link to /r/:id', (await links.count()) === (await ownRows.count()) && (await links.evaluateAll((els) => els.every((a) => /^\/r\/[0-9a-f-]{36}$/.test(a.getAttribute('href') ?? '')))))
+  const missed = await own.evaluate(() => [...document.querySelectorAll('li[data-row]')].flatMap((li, n) => {
+    li.scrollIntoView({ block: 'center', behavior: 'instant' })
+    const b = li.getBoundingClientRect()
+    const at = (x) => document.elementFromPoint(x, b.top + b.height / 2)
+    const hit = (x) => at(x)?.closest('a.hist-link')?.closest('li') === li
+    return b.height >= 44 && hit(b.left + b.width / 2) && hit(b.right - 8) ? [] : [`${n}: h=${b.height} ${at(b.left + b.width / 2)?.className} / ${at(b.right - 8)?.className}`]
+  }))
+  check('the whole row is the tap area (>= 44 px): its center and its right edge hit the link', missed.length === 0, missed.join(' | '))
+  const firstLabel = await links.first().getAttribute('aria-label')
+  check('accessible name: outcome, stamps, venue, full date', /^Richiesta approvata, \+2 timbri, E2E [^,]+, \d{2} [a-z]+ \d{4} alle ore \d{2}:\d{2}$/.test(firstLabel ?? ''), firstLabel)
+  const prizeLink = own.locator('li.is-prize a.hist-link').first()
+  const prizeLabel = await prizeLink.getAttribute('aria-label')
+  check('accessible name of a reward row names the reward', /^Richiesta approvata, Premio riscattato: Caffè E2E, /.test(prizeLabel ?? ''), prizeLabel)
+  const prizeId = await idOf(prizeLink)
+  await prizeLink.click()
+  await own.waitForURL(`**/r/${prizeId}`)
+  await own.getByText('Richiesta approvata').waitFor()
+  await own.waitForTimeout(1500) // longer than the reward dialog delay of the visit flow
+  const approvedFromHistory = async (when) => {
+    check(`${when}: no reward dialog, no balance card, no "Premio disponibile"`, (await own.locator('dialog[open]').count()) === 0 && (await own.locator('.stamp-card').count()) === 0 && (await own.getByText('Premio disponibile').count()) === 0)
+    check(`${when}: "Premio riscattato: Caffè E2E" shown, no "Richiedi di nuovo", "Indietro" in the header`, (await own.getByText('Premio riscattato: Caffè E2E').count()) === 1 && (await own.getByRole('button', { name: 'Richiedi di nuovo' }).count()) === 0 && (await backBtn.count()) === 1)
+    check(`${when}: the reward is not marked as seen`, (await own.evaluate((id) => localStorage.getItem(`stampy.reward-seen.${id}`), prizeId)) === null)
+  }
+  await approvedFromHistory('approved from the history')
+  check('no horizontal overflow on the request page', !(await overflow(own)))
+  await own.reload()
+  await own.getByText('Richiesta approvata').waitFor()
+  await own.waitForTimeout(1500)
+  await approvedFromHistory('after a reload')
+  await backBtn.click()
+  await own.waitForURL(/\/history$/)
+  await ownRows.first().waitFor()
+  await own.waitForFunction((id) => document.activeElement?.getAttribute('data-request') === id, prizeId, { timeout: 3000 }).catch(() => {})
+  check('"Indietro" → back to the history, focus on the row that was opened', (await activeRequest()) === prizeId, await activeRequest())
+  await own.keyboard.press('Shift+Tab'); await own.keyboard.press('Tab')
+  check('keyboard focus: visible ring around the whole row', (await own.evaluate(() => { const a = document.activeElement; return a?.matches('a.hist-link:focus-visible') && getComputedStyle(a, '::after').outlineStyle === 'solid' && getComputedStyle(a, '::after').outlineWidth === '3px' })) === true)
+
+  const closedFromHistory = async (status, title) => {
+    await own.goto(`${APP}/history?status=${status}`)
+    await ownRows.first().waitFor()
+    const link = links.first()
+    const id = await idOf(link)
+    await link.click()
+    await own.getByText(title).waitFor()
+    check(`${status} from the history: "${title}", "Nessun timbro aggiunto", the new text, no button`, (await own.getByText('Nessun timbro aggiunto.').count()) === 1 && (await own.getByText('Per una nuova richiesta avvicina il telefono al tag o inquadra il QR.').count()) === 1 && (await own.getByRole('button', { name: 'Richiedi di nuovo' }).count()) === 0 && (await own.getByText('Avvicina di nuovo il telefono').count()) === 0)
+    await backBtn.click()
+    await own.waitForURL(`**/history?status=${status}`)
+    await own.waitForFunction((i) => document.activeElement?.getAttribute('data-request') === i, id, { timeout: 3000 }).catch(() => {})
+    check(`${status}: "Indietro" keeps the filter and gives the focus back to the row`, (await activeRequest()) === id, own.url())
+    return id
+  }
+  const rejectedId = await closedFromHistory('rejected', 'Richiesta non confermata')
+  await closedFromHistory('expired', 'Richiesta scaduta')
+
+  seedRequests(V2, c1, fx.staff, [{ ago: '10 seconds', status: 'pending' }])
+  await own.goto(`${APP}/history?status=pending`)
+  await ownRows.first().waitFor()
+  await links.first().click()
+  await own.getByRole('heading', { name: 'Aspettiamo la conferma dello staff' }).waitFor()
+  check('pending from the history: the waiting screen (with the balance card), "Indietro" in the header', (await own.locator('.stamp-card').count()) === 1 && (await backBtn.count()) === 1)
+
+  const tab = await pageFor(browser, c1.token, { width: 390, height: 800 })
+  await tab.goto(`${APP}/r/${prizeId}`)
+  await tab.locator('dialog[open]').waitFor({ timeout: 4000 }).catch(() => {})
+  check('new tab, same approved request: the reward dialog still opens (the history did not mark it seen)', (await tab.locator('dialog[open]').count()) === 1)
+  check('new tab: no "Indietro" on the request page', (await tab.getByRole('button', { name: 'Indietro' }).count()) === 0)
+  await tab.goto(`${APP}/r/${rejectedId}`)
+  await tab.getByText('Richiesta non confermata').waitFor()
+  check('new tab, rejected: no "Richiedi di nuovo", the old text', (await tab.getByRole('button', { name: 'Richiedi di nuovo' }).count()) === 0 && (await tab.getByText('Avvicina di nuovo il telefono al tag del locale').count()) === 1)
+  await tab.context().close()
 
   section('Customer: empty state (no requests) and no overflow at 360 px')
   await empty.goto(`${APP}/history`)

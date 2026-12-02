@@ -752,6 +752,29 @@
   font: 700 1rem/1.25 "Figtree", system-ui, sans-serif;
   overflow-wrap: anywhere;
 }
+// Customer rows (F23): the venue name is a link stretched over the whole row (`.hist-row` is `position: relative`).
+// The ring goes on the stretched area, inset because `.hist-list` clips what overflows its rounded corners.
+.hist-link {
+  color: inherit;
+  text-decoration: none;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+  }
+  &:hover {
+    color: inherit;
+    text-decoration: underline;
+  }
+  &:focus-visible {
+    outline: 0;
+    &::after {
+      outline: 3px solid var(--app-ring);
+      outline-offset: -3px;
+    }
+  }
+}
 .hist-code {
   font: 700 0.875rem/1.2 "Unbounded", system-ui, sans-serif;
   letter-spacing: 0.02em;
