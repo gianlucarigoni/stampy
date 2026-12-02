@@ -304,8 +304,10 @@
   max-width: 100%;
   img {
     display: block;
-    height: 48px;
+    // Both sizes auto + max limits: 48 px high where it fits, scaled down proportionally (never squashed) when narrower.
     width: auto;
+    height: auto;
+    max-height: 48px;
     max-width: 100%;
   }
 }
