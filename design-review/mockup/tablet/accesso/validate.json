@@ -3,19 +3,19 @@
   "id": "A01-light",
   "name": "Tablet · A01 · Login email · vuoto · chiaro",
   "fail": [],
-  "contrasts": 11,
+  "contrasts": 12,
   "minContrast": 5.56,
   "targets": 3,
-  "texts": 11
+  "texts": 12
  },
  {
   "id": "A01-dark",
   "name": "Tablet · A01 · Login email · vuoto · scuro",
   "fail": [],
-  "contrasts": 11,
+  "contrasts": 12,
   "minContrast": 5.71,
   "targets": 3,
-  "texts": 11
+  "texts": 12
  },
  {
   "id": "A07-light",

@@ -3,19 +3,19 @@
   "id": "A01-light",
   "name": "Desktop · A01 · Login email · vuoto · chiaro",
   "fail": [],
-  "contrasts": 11,
+  "contrasts": 12,
   "minContrast": 5.56,
   "targets": 3,
-  "texts": 11
+  "texts": 12
  },
  {
   "id": "A01-dark",
   "name": "Desktop · A01 · Login email · vuoto · scuro",
   "fail": [],
-  "contrasts": 11,
+  "contrasts": 12,
   "minContrast": 5.71,
   "targets": 3,
-  "texts": 11
+  "texts": 12
  },
  {
   "id": "A07-light",
@@ -57,19 +57,19 @@
   "id": "A03-light",
   "name": "Desktop · A03 · Login email · errore: email non valida · chiaro",
   "fail": [],
-  "contrasts": 11,
+  "contrasts": 12,
   "minContrast": 5.56,
   "targets": 3,
-  "texts": 11
+  "texts": 12
  },
  {
   "id": "A03-dark",
   "name": "Desktop · A03 · Login email · errore: email non valida · scuro",
   "fail": [],
-  "contrasts": 11,
+  "contrasts": 12,
   "minContrast": 5.71,
   "targets": 3,
-  "texts": 11
+  "texts": 12
  },
  {
   "id": "A08-light",

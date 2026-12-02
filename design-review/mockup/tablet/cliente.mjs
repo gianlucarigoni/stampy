@@ -1,9 +1,10 @@
 // Tablet · Cliente: S01 scan, R04 richiesta approvata, R05 premio (modale a, D36 A), P01 profilo, H01 storico (righe per giorno, D39 a). 820x1180. Colonna 32 rem = 512 (D36).
 import { MODE, ic, btn, chip, card, be, alert, field, mini, headerW, main, V } from './lib-t.mjs';
-import { stampFull, stampEmpty, scanHero, walletCard } from '../lib/lib.mjs';
-import { day, hrow, filtersBar, wr } from './lib-t.mjs';
+import { stampFull, stampEmpty, scanHero } from '../lib/lib.mjs';
+import { day, hrow, filtersBar, wr, hPanel, hChips, hrow2 } from './lib-t.mjs';
+import { gwBadge } from '../lib/lib.mjs';
 const S = (o) => ({ flow: 'cliente', W: 820, H: 1180, ...o });
-const hc = (cur = '') => headerW({ kind: 'cliente', cur });
+const hc = (cur = '', back = false) => headerW({ kind: 'cliente', cur, back });
 
 export const stampsCard = (n, total = 10, newCount = 0, status = '') => {
   const dots = Array.from({ length: total }, (_, i) => i < n ? stampFull(i, newCount > 0 && i >= n - newCount) : stampEmpty(i === n)).join('');
@@ -18,7 +19,25 @@ const confetti = () => { const cols = ['#2b1408', '#f16417', '#ffffff', '#ffd84d
 const prizeBox = () => `<div class="prizebox" role="dialog" aria-modal="true">${confetti()}<span class="chip pk">${ic('seal-check', 18, { fill: true })} Premio riscattato</span><h2 class="pt">PREMIO!</h2><div class="pn">Caffè gratis</div><div class="pv">Nome del locale ${be()}</div><p class="pm">Lo staff lo sa già: ti consegna il premio.</p>${btn('primary', 'Perfetto', { h: 58 }).replace('btn primary', 'btn pbtn')}</div>`;
 
 const stRow = { ok: chip('ok', 'Approvata', 'check-circle'), exp: chip('neutral', 'Scaduta', 'clock', { fill: false }), no: chip('warn', 'Non confermata', 'x-circle'), prize: chip('prize', 'Premio', 'gift') };
-const who = card(`<div class="row" style="gap:12px"><div class="grow" style="min-width:0"><h1 class="t-section" style="overflow-wrap:anywhere">Marta Conti</h1><p class="muted" style="font-size:15px">marta.conti@esempio.it</p></div>${btn('link', 'Modifica nome')}</div>`);
+// F18: card del locale a due facce (BrandCard). Colori del locale e colore del testo (bianco o quasi nero, textColorOn) passati qui.
+const pillOf = (n, total) => n >= total ? `<p class="bpill pz">${ic('gift', 18, { fill: true })}Il prossimo è in omaggio</p>` : `<p class="bpill">${n === 0 ? 'Ancora nessun timbro' : total - n <= 3 ? `Mancano ${total - n} timbri` : `Hai ${n} timbri`}</p>`;
+const mixW = (hex, p) => '#' + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * p + 255 * (1 - p)).toString(16).padStart(2, '0')).join('');
+export const bcard = ({ name, ini, bg, ink = '#fff', reward, n, total = 10, back = false }) => {
+  const head = (l2, label) => `<div class="bh"><span class="blogo">${ini}</span><div class="bn"><b>${name}</b><span>${l2}</span></div><button class="bflip" aria-label="${label}" aria-expanded="${back}" data-tap>${ic('swap', 22)}</button></div>`;
+  const slots = Array.from({ length: total }, (_, i) => `<span class="bslot">${i < n ? stampFull(i, false) : stampEmpty(i === n)}</span>`).join('');
+  const body = back ? `<div class="bb bwal">${gwBadge()}</div>` : `<div class="bb">${pillOf(n, total)}<div class="bst" role="img" aria-label="${n} timbri su ${total}">${slots}</div></div>`;
+  return `<section class="bcard" style="--bb:${bg};--bi:${ink};--bt:${mixW(bg, .3)};--be:${mixW(bg, .55)}" aria-label="${name}">${back ? head('Salva la card nel tuo Wallet', 'Torna alla card') : head(reward ? `Premio: ${reward}` : 'Carta fedeltà', 'Gira la card per aggiungerla al Wallet')}${body}</section>`;
+};
+const who = card(`<div class="phead"><div class="grow" style="min-width:0"><h1>Marta Conti</h1><p>marta.conti@esempio.it</p></div><button class="iconbtn" aria-label="Modifica nome" data-tap>${ic('pencil-simple', 22)}</button></div>`);
+const storicoRow = card(`<div class="rowlink" data-tap data-h="56"><b style="font:600 17px Figtree">Storico richieste</b>${ic('caret-right', 20, { cls: 'r' })}</div>`, 'pad0');
+export const profileBody = () => `<div class="stack g16">${who}${storicoRow}
+<h2 class="t-section" style="font-size:19px;margin-top:8px">Le tue card</h2>
+${bcard({ name: 'Bar Pasticceria Rossi', ini: 'BR', bg: '#7a1f2b', reward: 'Caffè gratis', n: 7 })}
+${bcard({ name: 'Gelateria Fiordilatte', ini: 'GF', bg: '#1e3a5f', reward: 'Cono piccolo', n: 4, back: true })}
+${bcard({ name: 'Forno Giallo', ini: 'FG', bg: '#f2c14e', ink: '#1a1a1a', reward: null, n: 10 })}</div>`;
+const hRowsC = (hov = false) => `${day('Oggi')}${card(`${hrow2({ tm: '14:14', title: 'Bar Pasticceria Rossi', dt: '2 timbri', chipHtml: stRow.ok, link: true, hov, code: false })}${hrow2({ tm: '09:41', title: 'Gelateria Fiordilatte', dt: '<b>Premio riscattato: Cono piccolo</b>', chipHtml: stRow.prize, prz: true, link: true, code: false })}`, 'pad0')}
+${day('Ieri')}${card(`${hrow2({ tm: '18:05', title: 'Bar Pasticceria Rossi', dt: '1 timbro', chipHtml: stRow.ok, link: true, code: false })}${hrow2({ tm: '12:30', title: 'Gelateria Fiordilatte', dt: 'Nessun timbro', chipHtml: stRow.exp, link: true, code: false })}`, 'pad0')}`;
+export { hRowsC };
 
 const nameHead = `<h1 class="t-title w">Come ti chiami?</h1><p class="lede" style="margin-top:8px">Ci serve per riconoscerti nei locali. Lo puoi cambiare quando vuoi dal tuo profilo.</p>`;
 const nameCard = (f) => card(`${nameHead}<div class="stack g16" style="margin-top:20px">${f}${btn('primary', 'Continua')}</div>`, 'cardc');
@@ -40,14 +59,12 @@ ${card(`<div class="tl">${[['Avvicina il telefono al tag', ' del locale'], ['Ent
     render: () => ({ inner: `${hc()}${main(`<div class="stack g16">${okAlert(2)}${stampsCard(7, 10, 2)}</div>`, { col: 'col' })}` }) }),
   S({ id: 'R05', name: 'Richiesta timbro', state: 'approvata, dialog del premio (modale)', src: 'R05', changes: 'modale centrata 440 (D36 a) invece del blocco a tutta larghezza; coriandoli in %; scrim .72', backend: 'sì (nome del locale)', isNew: 'no',
     render: () => ({ inner: `<div class="underlay" aria-hidden="true">${hc()}${main(`<div class="stack g16">${stampsCard(10, 10, 1, chip('prize', 'Al prossimo timbro', 'gift'))}</div>`, { col: 'col' })}</div><div class="scrimfull"></div><div class="mdlg" style="top:${MODE.desk ? 190 : 330}px">${prizeBox()}</div>` }) }),
-  S({ id: 'P01', name: 'Profilo', state: 'default', src: 'P01', changes: 'colonna 512; card del cliente impilate (non griglia); voce «Storico richieste» anche nell\'header; la lista continua fuori frame', backend: 'sì (elenco card con branding, nome del premio: B30)', isNew: 'no',
-    render: () => ({ clip: true, inner: `${hc('profilo')}${main(`<div class="stack g16">${who}
-<div class="secth"><h2 class="t-section" style="font-size:19px">Le tue card</h2>${be()}</div>
-${walletCard({ name: 'Bar Pasticceria Rossi', ini: 'BR', brand: '#7a1f2b', n: 3, reward: 'un caffè in regalo' })}${walletCard({ name: 'Gelateria Fiordilatte', ini: 'GF', brand: '#1e3a5f', n: 6, reward: 'un cono in regalo' })}
-${card(`<div class="rowlink" data-tap data-h="56">${ic('clock-counter-clockwise', 24)}<b style="font:700 17px Figtree">Storico richieste</b>${ic('caret-right', 20, { cls: 'r' })}</div>`, 'pad0')}</div>`, { col: 'col' })}` }) }),
-  S({ id: 'H01', name: 'Storico richieste', state: 'default (righe per giorno)', src: 'H01', changes: 'colonna 720 centrata (D39 a, righe per giorno come il mobile); toggle «Filtri» + pannello a 3 colonne; riga con tempo largo 64', backend: 'sì (filtro per locale, nome del premio)', isNew: 'no',
-    render: () => ({ inner: `${hc('storico')}${main(`<div class="wr stack g16" style="max-width:720px;margin:0 auto;width:100%"><div><h1 class="t-title w">Le tue richieste</h1></div>${filtersBar({ total: '12 richieste' })}
-${day('Oggi')}${card(`${hrow('14:14', 'Bar Pasticceria Rossi', '2 timbri', stRow.ok, false, false)}${hrow('09:41', 'Gelateria Fiordilatte', 'Premio riscattato · Caffè gratis ' + be(), stRow.prize, true, false)}`, 'pad0')}
-${day('Ieri')}${card(`${hrow('18:05', 'Bar Pasticceria Rossi', '1 timbro', stRow.ok, false, false)}${hrow('12:30', 'Gelateria Fiordilatte', 'Nessun timbro', stRow.exp, false, false)}`, 'pad0')}
-${day('20 ottobre')}${card(hrow('08:12', 'Bar Pasticceria Rossi', 'Nessun timbro', stRow.no, false, false), 'pad0')}</div>`)}` }) }),
+  S({ id: 'P01', name: 'Profilo', state: 'default', src: 'P01', changes: 'F39: colonna 512; nome + email con la matita 44 (F17); «Storico richieste» solo con richieste da cliente (F27); card del locale a due facce impilate (F18): fronte, retro col bottone Wallet, card piena', backend: 'no', isNew: 'sì (F17, F18, F27)',
+    render: () => ({ clip: true, inner: `${hc('profilo')}${main(profileBody(), { col: 'col' })}` }) }),
+  S({ id: 'I01', name: 'Impostazioni', state: 'default', src: 'nuovo (F17)', changes: 'F39: colonna 512; «Nome visualizzato» con «Cambia nome» e «Elimina account» (danger-outline), come SettingsView', backend: 'no', isNew: 'sì (F17)',
+    render: () => ({ inner: `${hc('impostazioni')}${main(`<div class="stack g16"><h1 class="t-title w" style="font-size:24px">Impostazioni</h1>${card(`<div class="stack g12"><h2 class="t-section">Nome visualizzato</h2><p>Marta Conti</p>${btn('secondary', 'Cambia nome')}</div>`)}${card(`<div class="stack g12"><h2 class="t-section">Elimina account</h2>${btn('dout', 'Elimina account')}</div>`)}</div>`, { col: 'col' })}` }) }),
+  S({ id: 'H01', name: 'Storico richieste', state: 'default (righe per giorno)', src: 'H01', changes: 'colonna 720 centrata (D39 a); freccia «Indietro» verso il Profilo; righe intere cliccabili verso la richiesta (F23); «Premio riscattato: …»', backend: 'no', isNew: 'no',
+    render: () => ({ inner: `${hc('', true)}${main(`<div class="wr stack g16" style="max-width:720px;margin:0 auto;width:100%"><h1 class="t-title w">Storico richieste</h1>${filtersBar({ total: '12 richieste' })}${hRowsC()}</div>`)}` }) }),
+  S({ id: 'H02', name: 'Storico richieste', state: 'filtri aperti (Premio, Locale)', src: 'H02', changes: 'pannello: Esito (menu, «Premio» dopo «Approvate», F22, F33), Locale (solo con 2 o più card), Timbri solo con Approvate/Premio (F21), preset come link (F33)', backend: 'no', isNew: 'sì',
+    render: () => ({ clip: true, inner: `${hc('', true)}${main(`<div class="wr stack g16" style="max-width:720px;margin:0 auto;width:100%"><h1 class="t-title w">Storico richieste</h1>${filtersBar({ n: 2, open: true, total: '2 richieste' })}${hChips(['Esito: Premio', 'Locale: Gelateria Fiordilatte'])}${hPanel({ esito: 'Premio', locale: 'Gelateria Fiordilatte' })}${day('Oggi')}${card(hrow2({ tm: '09:41', title: 'Gelateria Fiordilatte', dt: '<b>Premio riscattato: Cono piccolo</b>', chipHtml: stRow.prize, prz: true, link: true, code: false }), 'pad0')}</div>`)}` }) }),
 ];
