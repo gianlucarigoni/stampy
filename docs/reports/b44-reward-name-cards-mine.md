@@ -81,6 +81,17 @@ B44 → §8 con la data 2026-12-02. Correzione del testo come in «Decisioni».
 
 - `worktree-start.sh`: `.claude/scripts/project-status.sh: line 20: /usr/bin/python3: Argument list too long` e
   «issue #98 non spostata: fallo a mano». La issue non è stata spostata a `In Progress` dallo script. Aperto.
+  **Causa probabile (dal codice, non riprodotta):** `project-status.sh` righe 16–20 passa a `python3` l'intero JSON di
+  `gh project item-list --limit 200` (`$ITEMS`) e quello di `field-list` come **argomenti di riga di comando**
+  (`python3 -I - "$ISSUE" "$STATUS" "$FIELDS" "$ITEMS"`). Su Linux un singolo argomento non può superare 128 KiB
+  (`MAX_ARG_STRLEN`): ora che il progetto ha molte voci, `$ITEMS` lo supera e `exec` fallisce con E2BIG. Il guasto colpisce
+  ogni chiamata dello script, quindi anche `worktree-finish.sh` quando imposta `Done`. **Correzione proposta:** passare i
+  JSON via stdin o file temporaneo (o variabili d'ambiente non bastano, stesso limite), oppure filtrare con
+  `gh ... --jq` per estrarre solo la voce della issue prima di chiamare python.
+- `worktree-finish.sh` (tentativo di chiusura): `✘ la cartella principale ha modifiche non committate`. Nella cartella
+  principale c'era una modifica non mia a `docs/reports/f17-profilo-impostazioni.md`. Lo script aveva però già creato il
+  commit `c492ee4` sul branch; nessun merge, nessun push, issue invariata. Aperto: il proprietario sistema la cartella
+  principale, poi si rilancia lo script.
 - `cors-origin.test.ts` rosso nello slot 1 (vedi sopra). Risolto così: smontato il mio worktree (nessun commit), creato un
   worktree segnaposto per occupare lo slot 1, ricreato `b44` sullo slot 2 (api 3002, web 5175), riapplicato il diff,
   poi rimosso il segnaposto (worktree, branch e DB `stampy_wt_hold`, miei).
