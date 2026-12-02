@@ -137,8 +137,9 @@ describe("controllo di Origin sulle richieste che cambiano stato", () => {
 });
 
 describe("più origin ammesse (ALLOWED_ORIGINS)", () => {
-  // vitest.config.mts imposta ALLOWED_ORIGINS=http://localhost:5174 per i test.
-  const EXTRA = "http://localhost:5174";
+  // vitest.config.mts imposta ALLOWED_ORIGINS=http://localhost:4999 per i test: porta fuori dagli slot
+  // dei worktree (web 5174–5193, api 3001–3020), così non coincide mai con APP_ORIGIN (C27).
+  const EXTRA = "http://localhost:4999";
 
   it("l'origin extra è davvero configurata e diversa da APP_ORIGIN", () => {
     expect(env.ALLOWED_ORIGINS).toContain(EXTRA);
@@ -185,7 +186,7 @@ describe("più origin ammesse (ALLOWED_ORIGINS)", () => {
   });
 
   it("una variante non elencata (porta diversa o https) → 403", async () => {
-    for (const o of ["http://localhost:5199", "https://localhost:5174"]) {
+    for (const o of ["http://localhost:4998", "https://localhost:4999"]) {
       const r = await postRequestOtp(o);
       expect(r.status, o).toBe(403);
     }
