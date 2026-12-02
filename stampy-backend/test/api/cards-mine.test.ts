@@ -29,7 +29,7 @@ const payload = (saveUrl: string) => jwt.decode(saveUrl.split("/gp/v/save/")[1])
 beforeAll(async () => {
   ({ baseUrl, close: stop } = await startServer());
   venueA = await fx.newVenue("a", { stampsRequired: 10 });
-  venueB = await fx.newVenue("b", { stampsRequired: 5 });
+  venueB = await fx.newVenue("b", { stampsRequired: 5, reward: "Dolce gratis" });
   a = await fx.newUserWithSession("a");
   b = await fx.newUserWithSession("b");
   nobody = await fx.newUserWithSession("nobody");
@@ -96,11 +96,11 @@ describe("GET /api/cards/mine", () => {
       expect(r.body.cards.map((c: any) => c.venueId).sort()).toEqual([venueA, venueB].sort());
     });
 
-    it("ogni voce ha esattamente venueId, venueName, branding, stampsCount, stampsRequired, walletStatus, saveUrl", async () => {
+    it("ogni voce ha esattamente venueId, venueName, branding, stampsCount, stampsRequired, rewardName, walletStatus, saveUrl", async () => {
       const r = await mine(a.token);
       for (const c of r.body.cards) {
         expect(Object.keys(c).sort()).toEqual(
-          ["branding", "saveUrl", "stampsCount", "stampsRequired", "venueId", "venueName", "walletStatus"].sort(),
+          ["branding", "rewardName", "saveUrl", "stampsCount", "stampsRequired", "venueId", "venueName", "walletStatus"].sort(),
         );
       }
     });
@@ -223,6 +223,76 @@ describe("GET /api/cards/mine", () => {
       const external = spy.mock.calls.filter(([u]) => !String(u instanceof Request ? u.url : u).startsWith(baseUrl));
       expect(external).toHaveLength(0);
       spy.mockRestore();
+    });
+  });
+
+  describe("rewardName", () => {
+    const find = (cards: any[], venueId: string) => cards.find((c) => c.venueId === venueId);
+
+    it("restituisce rewardName della promozione attiva di ciascun locale", async () => {
+      const r = await mine(a.token);
+      expect(r.status).toBe(200);
+      expect(find(r.body.cards, venueA).rewardName).toBe("Caffè gratis");
+      expect(find(r.body.cards, venueB).rewardName).toBe("Dolce gratis");
+    });
+
+    it("rewardName è null se il locale non ha promozione attiva", async () => {
+      const venue = await fx.newVenue("rw-none");
+      const u = await fx.newUserWithSession("rw-none");
+      await touch(venue, u.token);
+      await pool.query(`UPDATE promotions SET ends_at = now() - interval '1 minute' WHERE venue_id = $1`, [venue]);
+      const c = (await mine(u.token)).body.cards[0];
+      expect(c.rewardName).toBeNull();
+      expect(c.saveUrl).toBeNull();
+      expect(c.stampsRequired).toBe(0);
+    });
+
+    it("card su promozione non più attiva: rewardName è il premio della promozione attiva, non quello vecchio", async () => {
+      const venue = await fx.newVenue("rw-old", { reward: "Premio attivo" });
+      const u = await fx.newUserWithSession("rw-old");
+      await touch(venue, u.token);
+      const old = await fx.newOldPromotion(venue);
+      await pool.query(`UPDATE cards SET promotion_id = $2, stamps_count = 4 WHERE user_id = $1 AND venue_id = $3`, [u.id, old, venue]);
+      const c = (await mine(u.token)).body.cards[0];
+      expect(c.rewardName).toBe("Premio attivo");
+      expect(c.rewardName).not.toBe("Premio vecchio");
+      expect(c.stampsCount).toBe(0);
+    });
+
+    it("dopo la sostituzione della promozione attiva, rewardName segue la nuova", async () => {
+      const venue = await fx.newVenue("rw-replace", { reward: "Premio prima" });
+      const u = await fx.newUserWithSession("rw-replace");
+      await touch(venue, u.token);
+      expect((await mine(u.token)).body.cards[0].rewardName).toBe("Premio prima");
+      await fx.replaceActivePromotion(venue, "Pizza gratis");
+      expect((await mine(u.token)).body.cards[0].rewardName).toBe("Pizza gratis");
+    });
+
+    it("promozione futura o scaduta: rewardName null", async () => {
+      const future = await fx.newVenue("rw-future");
+      const expired = await fx.newVenue("rw-expired");
+      const u = await fx.newUserWithSession("rw-time");
+      await touch(future, u.token);
+      await touch(expired, u.token);
+      await pool.query(`UPDATE promotions SET starts_at = now() + interval '1 hour' WHERE venue_id = $1`, [future]);
+      await pool.query(`UPDATE promotions SET ends_at = now() - interval '1 second' WHERE venue_id = $1`, [expired]);
+      const cards = (await mine(u.token)).body.cards;
+      expect(find(cards, future).rewardName).toBeNull();
+      expect(find(cards, expired).rewardName).toBeNull();
+    });
+
+    it("rewardName coincide con il PREMIO del pass nel saveUrl", async () => {
+      const c = find((await mine(a.token)).body.cards, venueA);
+      const modules = payload(c.saveUrl).payload.loyaltyObjects[0].textModulesData;
+      expect(modules.find((m: any) => m.id === "reward_info").body).toBe(c.rewardName);
+    });
+
+    it("restituisce solo le card dell'utente autenticato", async () => {
+      const before = (await mine(a.token)).body;
+      const rb = await mine(b.token);
+      expect(rb.body.cards).toHaveLength(1);
+      expect(rb.body.cards[0]).toMatchObject({ venueId: venueA, rewardName: "Caffè gratis" });
+      expect((await mine(a.token)).body).toEqual(before);
     });
   });
 

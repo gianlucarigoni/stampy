@@ -15,16 +15,18 @@ export const mine = async (req: TypedAuthRequest, res: Response, next: NextFunct
       const base = { venueId: venue.id, venueName: venue.name, branding, walletStatus: card.walletStatus };
 
       // Senza promozione attiva non c'è nulla da salvare nel Wallet: la voce resta, senza link.
-      if (!promotion) return { ...base, stampsCount: card.stampsCount, stampsRequired: 0, saveUrl: null };
+      if (!promotion) return { ...base, stampsCount: card.stampsCount, stampsRequired: 0, rewardName: null, saveUrl: null };
 
       // Card ferma su una promozione non più attiva: il pass mostra 0 timbri, come in `visit`.
       const shown = card.promotionId !== promotion.id ? { ...card, stampsCount: 0 } : card;
+      const { stampsRequired, reward } = promotionConfigSchema.parse(promotion.config);
       const loyaltyClass = googleWalletSrv.buildLoyaltyClass(venue);
       const loyaltyObject = googleWalletSrv.buildLoyaltyObject(shown, promotion, loyaltyClass.id);
       return {
         ...base,
         stampsCount: shown.stampsCount,
-        stampsRequired: promotionConfigSchema.parse(promotion.config).stampsRequired,
+        stampsRequired,
+        rewardName: reward,
         saveUrl: googleWalletSrv.createSaveUrl(loyaltyClass, loyaltyObject),
       };
     });

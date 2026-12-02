@@ -114,6 +114,7 @@ export interface MyCard {
   branding: { logoUrl: string; backgroundColor: string; bannerUrl?: string }
   stampsCount: number
   stampsRequired: number
+  rewardName: string | null
   walletStatus: 'not_added' | 'active'
   saveUrl: string | null
 }
