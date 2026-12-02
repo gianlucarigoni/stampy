@@ -4,10 +4,10 @@
 // F27: the «Storico richieste» card only with at least one request as a customer (any role, archived venues included),
 // a placeholder while loading, nothing on a network error. F36: the skeletons have the height of what replaces them.
 //   E2E_APP_URL=http://localhost:<web port> E2E_DB=<db of the worktree> node e2e/profile-cards.mjs
-import { APP, check, createFixtures, createVenue, finish, newUser, openBrowser, openRequest, pageFor, psql, section, seedRequests } from './lib.mjs'
+import { APP, check, createFixtures, createVenue, finish, newUser, openBrowser, openRequest, pageFor, psql, section, seedRequests, shotsDir } from './lib.mjs'
 
 const CARD = 'section[aria-labelledby^="wallet-card-"]'
-const shots = process.env.E2E_SHOTS ?? '.'
+const shots = shotsDir()
 
 let browser
 const extra = []
