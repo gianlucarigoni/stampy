@@ -1,7 +1,7 @@
 // Customer area (F10): /scan, the visit page (two steps, return from Wallet, bad link), the Profile name flow and the
 // confirmation of "Esci" (D32). 360 px, both themes; no horizontal scroll, targets >= 44 px.
 //   E2E_APP_URL=http://localhost:<web port> node e2e/customer-area.mjs
-import { APP, check, createFixtures, finish, newUser, openBrowser, pageFor, section } from './lib.mjs'
+import { APP, check, createFixtures, finish, newUser, openBrowser, pageFor, psql, section } from './lib.mjs'
 
 let browser
 const audit = async (page, name) => {
@@ -40,6 +40,35 @@ try {
     await page.getByText('Fatto? Ora chiedi il timbro').waitFor()
     check('return from Wallet: does not claim the card was added', (await page.getByText(/card è stata aggiunta:/).count()) === 1 && (await page.getByText(/aggiunta a Google Wallet|card aggiunta/i).count()) === 0)
     await audit(page, 'visit after Wallet')
+
+    // F23: "Richiedi di nuovo" only when /r/:id was entered from the visit flow (router state): a reload keeps it,
+    // a new tab (no state) does not show it. Its own customer: `user` must keep a card with no requests (F27 below).
+    const visitor = newUser(`area-f23-${scheme}`)
+    const vpage = await pageFor(browser, visitor.token, { width: 360, height: 800 })
+    await vpage.emulateMedia({ colorScheme: scheme })
+    await vpage.route('https://pay.google.com/**', (r) => r.abort())
+    await vpage.goto(`${APP}/v/${fx.venueId}`)
+    await vpage.getByText('La tua card è pronta').waitFor()
+    await vpage.getByRole('button', { name: 'Richiedi il timbro' }).click()
+    await vpage.waitForURL(/\/r\//)
+    const reqId = vpage.url().split('/r/')[1]
+    await vpage.getByRole('heading', { name: 'Aspettiamo la conferma dello staff' }).waitFor()
+    psql(`UPDATE stamp_requests SET status='rejected', resolved_at=now(), resolved_by='${fx.staff.id}' WHERE id='${reqId}' AND status='pending'`)
+    await vpage.getByText('Richiesta non confermata').waitFor()
+    check('from the visit: "Richiedi di nuovo" present, no "Indietro"', (await vpage.getByRole('button', { name: 'Richiedi di nuovo' }).count()) === 1 && (await vpage.getByRole('button', { name: 'Indietro' }).count()) === 0)
+    await audit(vpage, 'rejected from the visit')
+    await vpage.reload()
+    await vpage.getByText('Richiesta non confermata').waitFor()
+    check('from the visit, after a reload: "Richiedi di nuovo" still there', (await vpage.getByRole('button', { name: 'Richiedi di nuovo' }).count()) === 1)
+    const tab = await pageFor(browser, visitor.token, { width: 360, height: 800 })
+    await tab.goto(`${APP}/r/${reqId}`)
+    await tab.getByText('Richiesta non confermata').waitFor()
+    check('same request in a new tab: no "Richiedi di nuovo"', (await tab.getByRole('button', { name: 'Richiedi di nuovo' }).count()) === 0 && (await tab.getByText('Avvicina di nuovo il telefono al tag del locale').count()) === 1)
+    await tab.context().close()
+    await vpage.getByRole('button', { name: 'Richiedi di nuovo' }).click()
+    await vpage.waitForURL(`**/v/${fx.venueId}`)
+    check('"Richiedi di nuovo" goes back to the visit page of that venue', true)
+    await vpage.context().close()
 
     await page.goto(`${APP}/v/00000000-0000-0000-0000-000000000000`)
     await page.getByText('Questo link non è valido.').waitFor()

@@ -169,6 +169,19 @@ const toApi = (raw: Filters): HistoryFilters => {
   }
 }
 
+// Back from a request opened here (F23): vue-router keeps in this entry's state the path it went forward to. The first
+// page that contains that row gives it the focus back (a row of a later page is not loaded again: the focus stays put).
+const FORWARD_REQUEST = /^\/r\/([^/?#]+)/
+let returnTo: string | null =
+  props.audience === 'customer' ? (FORWARD_REQUEST.exec(String(window.history.state?.forward ?? ''))?.[1] ?? null) : null
+async function focusReturnedRow() {
+  const id = returnTo
+  returnTo = null
+  if (!id) return
+  await nextTick()
+  listEl.value?.querySelector<HTMLElement>(`a[data-request="${CSS.escape(decodeURIComponent(id))}"]`)?.focus()
+}
+
 let appliedFilters: Filters = { ...EMPTY } // the filters of the rows on screen: "Carica altri" reuses them
 const now = ref(new Date())
 
@@ -189,6 +202,7 @@ async function load(f: Filters) {
     appliedFilters = f
     now.value = new Date()
     loaded.value = true
+    void focusReturnedRow()
   } catch (err) {
     if (mine !== latest) return
     if (err instanceof ApiError && err.status === 403) {
@@ -364,6 +378,21 @@ const fullDate = (iso: string) =>
 
 const isPrize = (i: HistoryItem) => i.status === 'approved' && (i.rewardsRedeemed ?? 0) > 0
 
+// Customer rows are links to /r/:id (F23); the link's name says the whole row, the visible parts are hidden from it.
+const OUTCOME_TEXT: Record<RequestStatus, string> = {
+  approved: 'Richiesta approvata',
+  rejected: 'Richiesta non confermata',
+  expired: 'Richiesta scaduta',
+  pending: 'Richiesta in attesa',
+}
+function rowLabel(i: HistoryItem): string {
+  // Same parts as the second line ("2 timbri" reads "+2 timbri", as on the request page), then venue and full date.
+  const parts = [OUTCOME_TEXT[i.status], ...detail(i).map((p) => p.text.replace(/^(\d+ timbr[oi])$/, '+$1'))]
+  if (i.venueName) parts.push(i.venueName)
+  parts.push(fullDate(i.createdAt))
+  return parts.join(', ')
+}
+
 /** The second line of a row: who (staff only), stamps added (the reward is not counted among them), the reward by name. */
 function detail(i: HistoryItem): { text: string; prize?: boolean }[] {
   const parts: { text: string; prize?: boolean }[] = []
@@ -524,7 +553,14 @@ const showVenueFilter = computed(() => props.audience === 'customer' && venues.v
           <li v-for="item in g.rows" :key="item.requestId" data-row tabindex="-1" class="hist-row" :class="{ 'is-prize': isPrize(item) }">
             <time class="hist-time" :datetime="item.createdAt" :title="fullDate(item.createdAt)">{{ timeOf(item.createdAt) }}</time>
             <div class="hist-main">
-              <span v-if="audience === 'customer'" class="hist-name">{{ item.venueName }}</span>
+              <!-- Stretched link: the whole row is the tap area (≥ 56 px tall), the ring is drawn around the row. -->
+              <RouterLink
+                v-if="audience === 'customer'"
+                class="hist-name hist-link"
+                :to="{ name: 'request', params: { requestId: item.requestId }, state: { from: 'history' } }"
+                :data-request="item.requestId"
+                :aria-label="rowLabel(item)"
+              >{{ item.venueName }}</RouterLink>
               <span v-else class="hist-code">{{ item.publicCode }}</span>
               <span class="hist-detail">
                 <template v-for="(p, i) in detail(item)" :key="i">
