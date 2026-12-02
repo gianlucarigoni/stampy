@@ -287,6 +287,11 @@ label {
 .form-select {
   min-height: 3.25rem;
 }
+// Field border width as a CSS variable (`$input-border-width`, 21 §4.2): custom controls that sit beside the inputs
+// (AppSelect) use it so every control of a form has the same stroke.
+:root {
+  --app-field-bw: #{$input-border-width};
+}
 
 // Primary: dark text on the orange, border only in light (the fill against the page is 2.73:1).
 .btn-primary {
