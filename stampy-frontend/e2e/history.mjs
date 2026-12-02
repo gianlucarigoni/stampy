@@ -3,6 +3,7 @@
 // (customer only), empty states (two causes), skeleton, error with "Riprova".
 // F21: the Timbri fieldset exists only with Esito "Approvate"; leaving it clears values, chip and error.
 // F20 → F33: Esito and Locale are AppSelect (listbox); period shortcuts are text links; date fields, same stroke on every control.
+// F22: Esito "Premio" (after "Approvate") → status=approved&reward=true; Timbri stays; chip "Esito: Premio" with the gift icon.
 //   npm run dev, then from stampy-frontend/:   E2E_APP_URL=http://localhost:<port> node e2e/history.mjs
 import { APP, check, cleanup, createFixtures, createVenue, finish, openBrowser, pageFor, section, seedRequests } from './lib.mjs'
 
@@ -23,7 +24,8 @@ try {
     { ago: '1 day', status: 'rejected' },
     { ago: '1 day 1 hour', status: 'expired' },
   ]
-  for (let i = 0; i < 56; i++) rows.push({ ago: `${3 + i} days`, status: i % 7 === 0 ? 'rejected' : 'approved', added: (i % 4) + 1 })
+  // F22: the older approved ones (from the second page on) also carry a reward: 1 + 30 = 31 rows with a reward (2 pages).
+  for (let i = 0; i < 56; i++) rows.push({ ago: `${3 + i} days`, status: i % 7 === 0 ? 'rejected' : 'approved', added: (i % 4) + 1, reward: i >= 21 ? 1 : 0 })
   seedRequests(V, c1, fx.staff, rows)
   seedRequests(V2, c1, fx.staff, [{ ago: '30 minutes', status: 'approved', added: 1 }, { ago: '5 days', status: 'approved', added: 3 }])
   seedRequests(V, c2, fx.staff, [{ ago: '40 minutes', status: 'pending' }])
@@ -114,7 +116,7 @@ try {
   check('no radio chips left in the panel (no fieldset.app-choice-group, no radios)', (await staff.locator('.app-choice-group, #h-panel input[type=radio]').count()) === 0)
   check('Esito: button (aria-haspopup=listbox, expanded=false) labelled "Esito", >= 52 px, current value "Approvate"', (await st.evaluate((el) => el.tagName)) === 'BUTTON' && (await st.getAttribute('aria-haspopup')) === 'listbox' && (await st.getAttribute('aria-expanded')) === 'false' && (await staff.getByRole('button', { name: /^Esito/ }).count()) === 1 && (await st.boundingBox()).height >= 52 && (await statusVal(staff)) === 'Approvate')
   await st.click()
-  check('click opens it: 5 options "Tutti|Approvate|Non confermate|Scadute|In attesa", expanded=true', (await stList.isVisible()) && (await st.getAttribute('aria-expanded')) === 'true' && (await stOpts.allInnerTexts()).map((t) => t.trim()).join('|') === 'Tutti|Approvate|Non confermate|Scadute|In attesa')
+  check('click opens it: 6 options "Tutti|Approvate|Premio|Non confermate|Scadute|In attesa", expanded=true', (await stList.isVisible()) && (await st.getAttribute('aria-expanded')) === 'true' && (await stOpts.allInnerTexts()).map((t) => t.trim()).join('|') === 'Tutti|Approvate|Premio|Non confermate|Scadute|In attesa')
   check('current option aria-selected + a check icon (not only colour); the others have none', (await stOpts.nth(1).getAttribute('aria-selected')) === 'true' && (await stOpts.nth(1).locator('svg').count()) === 1 && (await stList.locator('svg').count()) === 1)
   check('options >= 48 px; focus on the listbox, activedescendant = current', (await stOpts.evaluateAll((els) => els.every((e) => e.getBoundingClientRect().height >= 48))) && (await staff.evaluate(() => document.activeElement?.getAttribute('role'))) === 'listbox' && (await activeOf()) === (await stOpts.nth(1).getAttribute('id')))
   await staff.keyboard.press('Escape')
@@ -245,6 +247,48 @@ try {
   check('URL with Timbri and no Esito ("Tutti") → request without minStamps, no chip', histReqs.length >= 1 && histReqs.every((u) => !/minStamps/.test(u)) && (await staff.locator('.hist-chip').count()) === 0, histReqs.join(' '))
   await staff.getByRole('button', { name: /^Filtri/ }).click() // a reload collapses the panel: reopen it for the next steps
 
+  section('F22: Esito "Premio" (staff)')
+  const histSearch = (u) => new URL(u).search
+  await staff.goto(`${APP}/staff/${V}/history`)
+  await rowsEl().first().waitFor()
+  await staff.getByRole('button', { name: /^Filtri/ }).click()
+  histReqs.length = 0
+  await pick(staff, 'Premio'); await settle()
+  check('"Premio" → URL ?status=approved&reward=true and the request query is EXACTLY status=approved&reward=true', query() === '?status=approved&reward=true' && histReqs.length === 1 && histSearch(histReqs[0]) === '?status=approved&reward=true', `${query()} ${histReqs.join(' ')}`)
+  check('only rows with a reward: 25 rows, all "Premio", total "31 richieste"', (await rowsEl().count()) === 25 && (await staff.locator('li[data-row]:not(.is-prize)').count()) === 0 && (await staff.locator('.hist-count').innerText()) === '31 richieste', await staff.locator('.hist-count').innerText())
+  check('Esito shows "Premio"; Timbri fieldset present (F21 rule)', (await statusVal(staff)) === 'Premio' && (await stampsSet().count()) === 1 && (await staff.locator('#h-min').count()) === 1)
+  const prizeChip = staff.locator('.hist-chip', { hasText: 'Esito: Premio' })
+  check('chip "Esito: Premio": gift icon aria-hidden + text, prize accent (not only colour)', (await prizeChip.count()) === 1 && (await prizeChip.evaluate((e) => e.classList.contains('is-prize'))) && (await prizeChip.locator('svg[aria-hidden=true]').count()) === 2 && (await staff.getByRole('button', { name: 'Rimuovi filtro: Esito: Premio' }).count()) === 1)
+  check('one Esito chip only ("Filtri · 1")', (await staff.locator('.hist-chip', { hasText: /^Esito/ }).count()) === 1 && /Filtri · 1/.test(await staff.getByRole('button', { name: /^Filtri/ }).innerText()))
+  check('no horizontal scroll with the prize chip at 360 px', !(await overflow(staff)))
+  histReqs.length = 0
+  await staff.getByRole('button', { name: 'Carica altri' }).click()
+  await staff.waitForFunction(() => document.querySelectorAll('li[data-row]').length === 31)
+  check('"Carica altri" keeps reward=true (with the cursor); 31 rows, all with a reward', histReqs.length === 1 && /status=approved&reward=true/.test(histReqs[0]) && /cursor=/.test(histReqs[0]) && (await staff.locator('li[data-row]:not(.is-prize)').count()) === 0, histReqs.join(' '))
+  histReqs.length = 0
+  await staff.reload()
+  await rowsEl().first().waitFor()
+  check('reload of the URL → back to "Premio", chip present, request with reward=true', (await statusVal(staff)) === 'Premio' && (await prizeChip.count()) === 1 && histReqs.length >= 1 && histReqs.every((u) => histSearch(u) === '?status=approved&reward=true'), histReqs.join(' '))
+  await staff.getByRole('button', { name: /^Filtri/ }).click()
+  histReqs.length = 0
+  await pick(staff, 'Approvate'); await settle()
+  check('"Approvate" drops reward: URL and request ?status=approved', query() === '?status=approved' && histReqs.length === 1 && histSearch(histReqs[0]) === '?status=approved' && (await prizeChip.count()) === 0, `${query()} ${histReqs.join(' ')}`)
+  await pick(staff, 'Premio'); await settle()
+  await staff.locator('#h-min').fill('2'); await settle()
+  check('Premio + Min 2 → ?status=approved&reward=true&minStamps=2', query() === '?status=approved&reward=true&minStamps=2', query())
+  histReqs.length = 0
+  await staff.getByRole('button', { name: 'Rimuovi filtro: Esito: Premio' }).click(); await settle()
+  check('removing the chip → "Tutti": no reward, no Timbri (F21), empty query', query() === '' && (await statusVal(staff)) === 'Tutti' && (await stampsSet().count()) === 0 && histReqs.every((u) => !/reward|minStamps/.test(u)), `${query()} ${histReqs.join(' ')}`)
+  histReqs.length = 0
+  await staff.goto(`${APP}/staff/${V}/history?status=expired&reward=true`)
+  await staff.waitForTimeout(1200)
+  check('URL with reward=true + another status → reward dropped (Esito "Scadute")', (await statusVal(staff)) === 'Scadute' && histReqs.length >= 1 && histReqs.every((u) => !/reward/.test(u)), histReqs.join(' '))
+  histReqs.length = 0
+  await staff.goto(`${APP}/staff/${V}/history?reward=false&status=approved`)
+  await staff.waitForTimeout(1200)
+  check('reward=false in the URL is ignored (never sent)', (await statusVal(staff)) === 'Approvate' && histReqs.every((u) => !/reward/.test(u)), histReqs.join(' '))
+  await staff.getByRole('button', { name: /^Filtri/ }).click()
+
   section('Staff: stale responses, deep link, malformed query, errors')
   let n = 0
   await staff.route('**/requests/history**', async (route) => { if (++n === 1) await new Promise((r) => setTimeout(r, 1500)); await route.continue() })
@@ -357,6 +401,23 @@ try {
   await own.waitForURL('**/profile')
   check('back goes to the profile', true)
   check('no unexpected 4xx/5xx for the customer (the dropped venue gives one 404)', ownNet.length === 1 && ownNet[0].startsWith('404'), ownNet.join(' | '))
+
+  section('F22: Esito "Premio" (customer)')
+  ownReqs.length = 0
+  await own.goto(`${APP}/history`)
+  await ownRows.first().waitFor()
+  await own.getByRole('button', { name: /^Filtri/ }).click()
+  ownReqs.length = 0
+  await pick(own, 'Premio'); await own.waitForTimeout(800)
+  check('customer "Premio" → /requests/mine?status=approved&reward=true, only rows with a reward', ownReqs.length === 1 && new URL(ownReqs[0]).search === '?status=approved&reward=true' && (await ownRows.count()) === 25 && (await own.locator('li[data-row]:not(.is-prize)').count()) === 0, ownReqs.join(' '))
+  check('customer: Timbri present, chip "Esito: Premio"', (await own.locator('#h-min').count()) === 1 && (await own.locator('.hist-chip.is-prize', { hasText: 'Esito: Premio' }).count()) === 1)
+  const noPrize = await pageFor(browser, c2.token, { width: 360, height: 800 })
+  const noPrizeReqs = []
+  noPrize.on('request', (r) => { if (r.url().includes('/requests/mine')) noPrizeReqs.push(r.url()) })
+  await noPrize.goto(`${APP}/history?status=approved&reward=true`)
+  await noPrize.getByRole('heading', { name: 'Nessun risultato' }).waitFor()
+  check('customer with no rewards → empty state "Nessuna richiesta con premio per questi filtri." + "Azzera filtri"', (await noPrize.getByText('Nessuna richiesta con premio per questi filtri.').count()) === 1 && (await noPrize.getByRole('button', { name: 'Azzera filtri' }).count()) === 1 && noPrizeReqs.every((u) => /reward=true/.test(u)), noPrizeReqs.join(' '))
+  check('the other empty states keep their text', (await noPrize.getByText('Nessun risultato con questi filtri.').count()) === 0)
 
   section('Customer: empty state (no requests) and no overflow at 360 px')
   await empty.goto(`${APP}/history`)

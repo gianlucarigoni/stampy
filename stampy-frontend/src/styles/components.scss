@@ -416,6 +416,15 @@
   border-radius: 99px;
   font: 700 0.875rem/1.2 "Figtree", system-ui, sans-serif;
 }
+.hist-chip.is-prize {
+  gap: 0.375rem;
+  color: var(--app-prize-tt);
+  background: var(--app-prize-tint);
+  border-color: var(--app-prize);
+}
+.hist-chip-icon {
+  flex: none;
+}
 .hist-chip-text {
   min-width: 0;
   overflow-wrap: anywhere;
