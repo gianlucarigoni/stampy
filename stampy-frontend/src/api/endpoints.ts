@@ -166,6 +166,7 @@ export interface HistoryPage {
 /** Every filter is optional; absent means "not filtered" (see `GET /venues/:venueId/requests/history`). */
 export interface HistoryFilters {
   status?: RequestStatus
+  reward?: true // B49: only requests with a reward (only `true` exists; with a status other than approved → 0 rows)
   minStamps?: number
   maxStamps?: number
   from?: string // ISO instant or YYYY-MM-DD

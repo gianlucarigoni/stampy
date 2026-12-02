@@ -30,8 +30,13 @@ const ownRoute = route.name // the query string belongs to this route only
 
 const DEBOUNCE_MS = 250
 const STATUSES: RequestStatus[] = ['approved', 'rejected', 'expired', 'pending']
-const STATUS_FILTER_TEXT: Record<RequestStatus, string> = {
+// "Premio" (F22) is an outcome of the menu, not a request status: in the URL and in the query it is
+// `status=approved&reward=true` (B49), here it is the value 'reward' of the Esito field.
+type Outcome = RequestStatus | 'reward'
+const OUTCOMES: Outcome[] = ['approved', 'reward', 'rejected', 'expired', 'pending']
+const STATUS_FILTER_TEXT: Record<Outcome, string> = {
   approved: 'Approvate',
+  reward: 'Premio',
   rejected: 'Non confermate',
   expired: 'Scadute',
   pending: 'In attesa',
@@ -41,8 +46,8 @@ type Filters = { status: string; venueId: string; minStamps: string; maxStamps: 
 const EMPTY: Filters = { status: '', venueId: '', minStamps: '', maxStamps: '', from: '', to: '' }
 const KEYS = Object.keys(EMPTY) as (keyof Filters)[]
 // Only approved requests have stamps (the others sum to NULL: `minStamps` would match nothing). The Timbri filter exists
-// only for these outcomes; the "Premio" outcome (F22) will be one more value here.
-const statusHasStamps = (status: string) => status === 'approved'
+// only for these outcomes ("Premio" is a subset of the approved ones).
+const statusHasStamps = (status: string) => status === 'approved' || status === 'reward'
 /** Drops the Timbri filter when the outcome has no stamps: form, applied filters and the query never carry it then. */
 function normalize(f: Filters): Filters {
   return statusHasStamps(f.status) ? f : { ...f, minStamps: '', maxStamps: '' }
@@ -91,13 +96,21 @@ function parseQuery(q: LocationQuery): Filters {
   }
   const f: Filters = { ...EMPTY }
   if ((STATUSES as string[]).includes(one('status'))) f.status = one('status')
+  // `reward=true` means "Premio" only together with status=approved (what the menu writes); with any other status the
+  // menu could not show it, so it is dropped (B49 would answer 0 rows anyway).
+  if (one('reward') === 'true' && f.status === 'approved') f.status = 'reward'
   if (props.fetchVenues && UUID.test(one('venueId'))) f.venueId = one('venueId') // the staff route has no venue filter
   for (const k of ['minStamps', 'maxStamps'] as const) if (whole(one(k)) !== null) f[k] = String(whole(one(k)))
   for (const k of ['from', 'to'] as const) if (isDay(one(k))) f[k] = one(k)
   return normalize(f) // e.g. a reload of ?status=expired&minStamps=2: the stamps part is dropped before any request
 }
 
-const toQuery = (f: Filters) => Object.fromEntries(KEYS.filter((k) => f[k] !== '').map((k) => [k, f[k]]))
+const toQuery = (f: Filters) =>
+  Object.fromEntries(
+    KEYS.filter((k) => f[k] !== '').flatMap((k) =>
+      k === 'status' && f.status === 'reward' ? [['status', 'approved'], ['reward', 'true']] : [[k, f[k]]],
+    ),
+  )
 const sameQuery = (a: Filters, b: Filters) => KEYS.every((k) => a[k] === b[k])
 
 // Errors are per group of fields (Timbri, Periodo): the message sits under the group, the culprit fields are marked.
@@ -144,8 +157,10 @@ function dayEnd(value: string) {
 }
 const toApi = (raw: Filters): HistoryFilters => {
   const f = normalize(raw)
+  const reward = f.status === 'reward'
   return {
-    status: (f.status || undefined) as RequestStatus | undefined,
+    status: reward ? 'approved' : ((f.status || undefined) as RequestStatus | undefined),
+    reward: reward ? true : undefined,
     venueId: f.venueId || undefined,
     minStamps: f.minStamps === '' ? undefined : Number(f.minStamps),
     maxStamps: f.maxStamps === '' ? undefined : Number(f.maxStamps),
@@ -292,8 +307,8 @@ const dayText = (v: string) => {
 }
 const chips = computed(() => {
   const a = applied.value
-  const out: { id: string; label: string; clear: (keyof Filters)[] }[] = []
-  if (a.status) out.push({ id: 'status', label: `Esito: ${STATUS_FILTER_TEXT[a.status as RequestStatus]}`, clear: ['status'] })
+  const out: { id: string; label: string; clear: (keyof Filters)[]; prize?: boolean }[] = []
+  if (a.status) out.push({ id: 'status', label: `Esito: ${STATUS_FILTER_TEXT[a.status as Outcome]}`, clear: ['status'], prize: a.status === 'reward' })
   if (a.venueId) {
     out.push({ id: 'venueId', label: `Locale: ${venues.value.find((v) => v.venueId === a.venueId)?.venueName ?? 'scelto'}`, clear: ['venueId'] })
   }
@@ -311,6 +326,7 @@ function removeChip(clear: (keyof Filters)[]) {
   stopTimer()
   const f = { ...applied.value }
   for (const k of clear) f[k] = ''
+  Object.assign(f, normalize(f)) // removing the Esito chip drops Timbri from the URL too, not only from the request
   Object.assign(form, f)
   errors.value = validate(f)
   void router.push({ query: toQuery(f) })
@@ -367,8 +383,8 @@ function detail(i: HistoryItem): { text: string; prize?: boolean }[] {
   return parts
 }
 
-// Esito menu: "Tutti" + every status. A new outcome (e.g. "Premio") is one more entry here and in STATUSES.
-const statusOptions = computed(() => [{ value: '', label: 'Tutti' }, ...STATUSES.map((s) => ({ value: s, label: STATUS_FILTER_TEXT[s] }))])
+// Esito menu: "Tutti" + every outcome ("Premio" right after "Approvate": one choice, so they are alternatives).
+const statusOptions = computed(() => [{ value: '', label: 'Tutti' }, ...OUTCOMES.map((s) => ({ value: s, label: STATUS_FILTER_TEXT[s] }))])
 const venueOptions = computed(() => [{ value: '', label: 'Tutti i locali' }, ...venues.value.map((v) => ({ value: v.venueId, label: v.venueName }))])
 
 // Period presets fill Dal / Al with the DEVICE's local days (same as the date fields). A preset is "on" while the two
@@ -415,7 +431,8 @@ const showVenueFilter = computed(() => props.audience === 'customer' && venues.v
   </div>
 
   <ul v-if="chips.length > 0" class="hist-chips" aria-label="Filtri attivi">
-    <li v-for="c in chips" :key="c.id" class="hist-chip">
+    <li v-for="c in chips" :key="c.id" class="hist-chip" :class="{ 'is-prize': c.prize }">
+      <AppIcon v-if="c.prize" name="gift-fill" :size="18" class="hist-chip-icon" />
       <span class="hist-chip-text">{{ c.label }}</span>
       <button type="button" class="hist-chip-x" :aria-label="`Rimuovi filtro: ${c.label}`" @click="removeChip(c.clear)">
         <AppIcon name="x" :size="18" />
@@ -490,7 +507,7 @@ const showVenueFilter = computed(() => props.audience === 'customer' && venues.v
 
     <template v-else-if="items.length === 0">
       <AppEmptyState v-if="chips.length > 0" icon="funnel" title="Nessun risultato" :heading-level="2">
-        Nessun risultato con questi filtri.
+        {{ applied.status === 'reward' ? 'Nessuna richiesta con premio per questi filtri.' : 'Nessun risultato con questi filtri.' }}
         <template #actions><AppButton variant="secondary" @click="reset">Azzera filtri</AppButton></template>
       </AppEmptyState>
       <AppEmptyState v-else icon="clock-counter-clockwise" :title="audience === 'customer' ? 'Non hai ancora richieste' : 'Nessuna richiesta'" :heading-level="2">
