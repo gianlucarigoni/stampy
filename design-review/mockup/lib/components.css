@@ -455,3 +455,31 @@ body{display:flex;flex-direction:column;align-items:center;gap:32px;padding:32px
 .mdl2 .stick{container-type:inline-size}
 @container (max-width: 599.98px){.det2.wide{grid-template-columns:minmax(0,1fr)}}
 .det2 .dc{white-space:nowrap}
+/* --- F41 (2026-12-03): coda MOBILE allineata a QueueCard / StaffQueueView di oggi (F28, F29). Classi nuove (.qbm, .qcm, .stm): nessun effetto su tablet/desktop --- */
+.qbm{display:grid;gap:12px;margin:0 -8px;padding:8px;background:var(--bg)}
+.qbm .qt{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.qlist{display:grid;gap:16px}
+.qcm{background:var(--surface);border:1.5px solid var(--border);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:12px}
+.qcm.newr{border-color:var(--action);box-shadow:0 0 0 5px color-mix(in srgb,var(--action) 55%,transparent)}
+.qcm .qmeta{display:flex;align-items:center;gap:8px;min-height:32px;font-size:13px;color:var(--text2)}
+.qcm .qmeta .r{margin-left:auto}
+.qcm .qcode{font:700 22px/1.1 "Unbounded",sans-serif;letter-spacing:.02em;color:var(--text)}
+.qcm .qcode i{font-style:normal;color:var(--text2);padding:0 .1em}
+.qcm .qname{font-weight:700;line-height:1.3}
+.qcm .qname.miss{font-weight:500;color:var(--text2)}
+.qcm .qchips{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.qcm .qst{color:var(--text2)}
+.stm{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;column-gap:8px;row-gap:2px}
+.stm .inp.sm{width:100%}
+.stm .ql{grid-column:2;grid-row:2;text-align:center;font-size:14px;color:var(--text2)}
+.qcm .qacts{display:grid;gap:16px}
+.qcm .qmsg{display:flex;align-items:flex-start;gap:6px;font-size:14px;line-height:1.35;color:var(--text2)}
+.qcm .qmsg .ic{flex:none;margin-top:1px}
+.qcm .qmsg.err{color:var(--danger);font-weight:600}
+.qcm .qmsg.hi{color:var(--warn-tt);font-weight:700}
+.qcm .al .qc{font:700 14px/1.2 "Unbounded",sans-serif}
+.qcm .al p{margin:4px 0 0}
+.qcm .ubar{display:block;height:4px;margin-top:8px;background:var(--surface2);border-radius:2px;overflow:hidden}
+.qcm .ubar i{display:block;height:100%;width:62%;background:var(--info-tt)}
+.qcm .qsend{display:flex;align-items:center;gap:8px;font-weight:700}
+.qcm .qsend .spin{width:1.1em;height:1.1em;border:2.5px solid currentColor;border-right-color:transparent;border-radius:50%;display:inline-block}
