@@ -6,7 +6,6 @@ import AppHeader from '@/components/AppHeader.vue'
 import AppAlert from '@/components/ui/AppAlert.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppCard from '@/components/ui/AppCard.vue'
-import AppChoiceGroup from '@/components/ui/AppChoiceGroup.vue'
 import AppChip from '@/components/ui/AppChip.vue'
 import AppEmptyState from '@/components/ui/AppEmptyState.vue'
 import AppField from '@/components/ui/AppField.vue'
@@ -48,14 +47,6 @@ async function tap() {
     network.value = true // the field stays neutral: the value was fine, the network was not
   }, 1200)
 }
-const choice = ref('')
-const choiceOptions = [
-  { value: '', label: 'Tutti' },
-  { value: 'approved', label: 'Approvate' },
-  { value: 'rejected', label: 'Non confermate' },
-  { value: 'expired', label: 'Scadute' },
-  { value: 'pending', label: 'In attesa' },
-]
 const venue = ref('')
 const venueOptions = [
   { value: '', label: 'Tutti i locali' },
@@ -118,11 +109,10 @@ const menuItems = [
         </div>
       </section>
 
-      <section class="d-flex flex-column gap-3" aria-labelledby="d-choice">
-        <h2 id="d-choice">Scelta a chip e menu (F20)</h2>
-        <AppChoiceGroup v-model="choice" legend="Esito" :options="choiceOptions" />
+      <section class="d-flex flex-column gap-3" aria-labelledby="d-select">
+        <h2 id="d-select">Menu a tendina (F20)</h2>
         <AppSelect v-model="venue" label="Locale" :options="venueOptions" />
-        <p class="mb-0">Scelti: «{{ choice || 'Tutti' }}» · «{{ venue || 'Tutti i locali' }}»</p>
+        <p class="mb-0">Scelto: «{{ venue || 'Tutti i locali' }}»</p>
       </section>
 
       <section class="d-flex flex-column gap-3" aria-labelledby="d-alert">
