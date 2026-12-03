@@ -201,19 +201,19 @@
   "id": "Q10-light",
   "name": "Q10 · Coda richieste · menu aperto (più locali) · chiaro",
   "fail": [],
-  "contrasts": 29,
+  "contrasts": 30,
   "minContrast": 5.56,
-  "targets": 16,
-  "texts": 29
+  "targets": 17,
+  "texts": 30
  },
  {
   "id": "Q10-dark",
   "name": "Q10 · Coda richieste · menu aperto (più locali) · scuro",
   "fail": [],
-  "contrasts": 29,
+  "contrasts": 30,
   "minContrast": 5.71,
-  "targets": 16,
-  "texts": 29
+  "targets": 17,
+  "texts": 30
  },
  {
   "id": "Q11-light",

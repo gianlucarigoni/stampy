@@ -209,7 +209,11 @@ try {
   check('"Tutti i locali" keeps the full page', true)
   await two.goto(`${APP}/staff/${V}`)
   await two.getByRole('button', { name: 'Menu' }).click()
-  check('burger menu no longer has "Cambia locale"', (await two.getByText('Cambia locale', { exact: true }).count()) === 0)
+  // F44 (owner, 2026-12-03): "Cambia locale" is back in the burger menu with 2 or more venues, a second way in besides the chip.
+  check('staff menu with 2 venues: Profilo, Storico locale, Cambia locale, Impostazioni, Esci', JSON.stringify(await two.locator('#app-menu .dropdown-item').allInnerTexts().then((t) => t.map((x) => x.trim()))) === JSON.stringify(['Profilo', 'Storico locale', 'Cambia locale', 'Impostazioni', 'Esci']))
+  await two.locator('#app-menu').getByRole('link', { name: 'Cambia locale' }).click()
+  await two.waitForURL('**/staff')
+  check('"Cambia locale" in the menu opens the venues page', new URL(two.url()).pathname === '/staff')
 
   section('13. "Esci" asks for confirmation (D32)')
   // A separate staff user: the sign-out revokes its session, the other sections still need theirs.
