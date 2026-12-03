@@ -2,6 +2,8 @@
 // Active-venue chip in the staff header (P6, 21 §4.9). With more than one venue it opens a dropdown with the venues the
 // user is staff or owner of: one tap changes venue (same page, other venue). "Tutti i locali" keeps the full page.
 // With a single venue the chip is only a label (nothing to switch to). The last venue is NOT remembered (D33).
+// Phone: the menu is centred on the header. From 48em (header with links, D34) it is a popover anchored under the chip,
+// at least 280 wide (50 §3.3), and the chip gives way first when the header is short of room.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { MemberVenue } from '@/api/endpoints'
 import AppIcon from '@/components/ui/AppIcon.vue'
@@ -139,6 +141,20 @@ button.venue-chip[aria-expanded="true"] {
   border-radius: 0;
   font-family: "Figtree", system-ui, sans-serif;
   font-weight: 600;
+}
+@media (min-width: 48em) {
+  .venue-switcher {
+    position: relative;
+    flex: 0 1 auto;
+    max-width: 20rem;
+  }
+  .venue-menu {
+    left: 0;
+    transform: none;
+    width: max-content;
+    min-width: 17.5rem; /* 280 */
+    max-width: min(24rem, calc(100vw - 2rem));
+  }
 }
 .venue-menu .dropdown-item.active {
   background-color: var(--app-surface-2);

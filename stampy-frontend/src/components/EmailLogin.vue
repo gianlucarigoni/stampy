@@ -245,9 +245,9 @@ watch(code, (value) => {
 </script>
 
 <template>
-  <div class="container narrow py-3">
+  <div class="container narrow app-shell">
     <AppHeader />
-    <main id="main" tabindex="-1">
+    <main id="main" tabindex="-1" class="app-main app-main-login">
       <section class="card card-body">
         <template v-if="!challengeId">
           <h1 class="h4">Accedi</h1>
