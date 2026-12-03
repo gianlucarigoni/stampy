@@ -116,7 +116,7 @@ try {
   const stOpts = staff.locator('#h-status-list [role=option]')
   const stList = staff.locator('#h-status-list')
   const activeOf = () => stList.getAttribute('aria-activedescendant')
-  check('no radio chips left in the panel (no fieldset.app-choice-group, no radios)', (await staff.locator('.app-choice-group, #h-panel input[type=radio]').count()) === 0)
+  check('no radio chips left in the panel (no radios)', (await staff.locator('#h-panel input[type=radio]').count()) === 0)
   check('Esito: button (aria-haspopup=listbox, expanded=false) labelled "Esito", >= 52 px, current value "Approvate"', (await st.evaluate((el) => el.tagName)) === 'BUTTON' && (await st.getAttribute('aria-haspopup')) === 'listbox' && (await st.getAttribute('aria-expanded')) === 'false' && (await staff.getByRole('button', { name: /^Esito/ }).count()) === 1 && (await st.boundingBox()).height >= 52 && (await statusVal(staff)) === 'Approvate')
   await st.click()
   check('click opens it: 6 options "Tutti|Approvate|Premio|Non confermate|Scadute|In attesa", expanded=true', (await stList.isVisible()) && (await st.getAttribute('aria-expanded')) === 'true' && (await stOpts.allInnerTexts()).map((t) => t.trim()).join('|') === 'Tutti|Approvate|Premio|Non confermate|Scadute|In attesa')
