@@ -7,7 +7,8 @@ const V = 'Bar Pasticceria Rossi';
 const hdr = (o = {}) => header({ venue: V, ...o });
 const shell = (inner, { top = 6, open = false, clip = false, back = false, h = hdr } = {}) => `${h({ open, back })}<main class="page tight" ${clip ? 'data-clip' : ''} style="padding-top:${top}px">${inner}</main>`;
 const mini = (title, inner) => `<div class="tav-i">${cap(title)}${inner}</div>`;
-const menuStaff = menuPanel([{ icon: 'user-circle', label: 'Profilo' }, { icon: 'clock-counter-clockwise', label: 'Storico richieste' }, { icon: 'swap', label: 'Cambia locale' }, '-', { icon: 'sign-out', label: 'Esci' }]);
+// F43: voci del menu come nel codice (F17, F24); il cambio di locale lo fa il chip nell'header (P6), non una voce
+const menuStaff = menuPanel([{ icon: 'user', label: 'Profilo' }, { icon: 'clock-counter-clockwise', label: 'Storico locale' }, { icon: 'gear', label: 'Impostazioni' }, '-', { icon: 'sign-out', label: 'Esci' }]);
 
 // ---- coda mobile allineata al codice di oggi (F41, 2026-12-03): QueueCard.vue + StaffQueueView.vue dopo F11, F28, F29 ----
 // più nuova in alto (D28), nome del cliente (D30), niente «1°» né preset 1·2·5, «Conferma» senza numero, stepper a griglia su 2 righe
@@ -54,7 +55,7 @@ const day = (t) => `<div class="dayh">${t}</div>`;
 const filtersRow = (n, open, tot) => `<div class="filters">${btn('secondary', `Filtri${n ? ' · ' + n : ''}`, { icon: open ? 'caret-up' : 'caret-down', h: 44 }).replace('btn secondary', `btn secondary ${open ? 'open' : ''}`)}${n ? btn('link', 'Azzera') : ''}<span class="grow"></span><span class="muted" role="status" style="font-size:14px">${tot}</span></div>`;
 const sel = (label, val) => `<div class="field"><div class="lbl">${label}</div><div class="inp sel" data-tap data-h="52"><span>${val}</span>${ic('caret-down', 20)}</div></div>`;
 const half = (label, val) => `<div class="field"><div class="lbl" style="font-size:14px">${label}</div><div class="inp" data-tap data-h="52"><span class="${val ? '' : 'ph'}">${val || 'Tutti'}</span></div></div>`;
-const shead = `<h1 class="t-title" style="font-size:24px">Storico richieste</h1><div class="small2" style="font-size:14px;color:var(--text2);margin-top:-6px">${V}</div>`;
+const shead = `<h1 class="t-title" style="font-size:24px">Storico locale</h1><div class="small2" style="font-size:14px;color:var(--text2);margin-top:-6px">${V}</div>`;
 
 export const screens = [
   S('L01', () => `${header()}<main class="page" style="padding-top:14px"><h1 class="t-title">I tuoi locali</h1>${card(['Bar Pasticceria Rossi', 'Gelateria Fiordilatte', 'Pizzeria Da Gigi'].map((n, i) => `<div class="rowlink" data-tap data-h="56" style="${i ? 'border-top:1.5px solid var(--border)' : ''}">${ic('storefront', 24)}<b style="font:700 17px Figtree">${n}</b>${ic('caret-right', 20, { cls: 'r' })}</div>`).join(''), 'pad0')}</main>`),
@@ -82,7 +83,7 @@ ${mini('Minimo: − non sbiadisce, resta leggibile', `<article class="qcm">${ste
   S('Q08', () => shell(`${bar({ poll: 'Connessione assente' })}${list(qcard(Q.b, 'pending', { msg: { kind: 'err', text: '9Q23-TSZG · Esito non confermato: controlla la coda prima di riprovare.' } }), qcard(Q.c))}`, { clip: true })),
   S('Q09', () => shell(`${bar({ n: null })}${[1, 2].map(() => card(`<div class="row" style="gap:8px">${sk('30%', 14)}</div><div style="height:12px"></div>${sk('55%', 26)}<div style="height:12px"></div>${sk('40%', 18)}<div style="height:16px"></div>${sk('100%', 56)}<div style="height:12px"></div>${sk('100%', 56)}`)).join('')}`, { clip: true })),
   S('Q10', () => `${shell(`${bar()}${list(qcard(Q.b), qcard(Q.c))}`, { open: true, clip: true })}${menuStaff}`),
-  S('Q11', () => `${header()}<main class="page" style="padding-top:36px">${emptyPage({ icon: 'lock-simple', title: 'Non sei autorizzato', text: 'Non sei autorizzato a gestire questo locale.', actions: btn('primary', 'Vai ai tuoi locali') })}</main>`),
+  S('Q11', () => `${header()}<main class="page" style="padding-top:36px">${emptyPage({ icon: 'warning-circle', title: 'Non sei autorizzato', text: 'Non sei autorizzato a gestire questo locale.', actions: btn('primary', 'I tuoi locali') })}</main>`),
   S('SH01', () => shell(`${shead}${filtersRow(0, false, '46 richieste')}
 ${day('Oggi')}${card(`${hrow('14:14', '44EE-7A5B', '2 timbri', stChip.ok)}${hrow('11:02', 'YG4G-2QN2', 'Premio riscattato · Caffè gratis', stChip.prize, true)}`, 'pad0')}
 ${day('Ieri')}${card(`${hrow('18:05', '9Q23-TSZG', '1 timbro', stChip.ok)}${hrow('12:30', 'K7M4-9Q2X', 'Nessun timbro', stChip.exp)}${hrow('10:15', 'R3T8-2LNA', 'Nessun timbro', stChip.no)}`, 'pad0')}`, { clip: true, back: true })),

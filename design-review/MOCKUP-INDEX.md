@@ -3,7 +3,7 @@
 Generato da `mockup/gen-plan.mjs`. Frame: 124 · importati: 124 · validati (non importati): 0 · bloccati: 0 · non validi: 0 · da fare: 0.
 File Figma «Stampy Mockup v2»: https://www.figma.com/design/ybKvCdJRM8LbMDbkWRIYRd?node-id=1-2 (pagina e nodo per frame sotto; chi apre il link naviga al nodo con `?node-id=`).
 
-> **Staff Q01–Q10 aggiornati con F41 (2026-12-03)** al codice di oggi (QueueCard e StaffQueueView dopo F11, F28, F29; Q07 sostituita). I link Figma di quei frame puntano alla **versione del 2026-11-26** (preset, «Conferma N timbri», altezza bloccata): vanno reimportati. Il menu di Q10 e l'header non sono riallineati (F17, F24). Dettagli in `context/40-mockup-staff.md`.
+> **Staff Q01–Q10 aggiornati con F41 (2026-12-03)** al codice di oggi (QueueCard e StaffQueueView dopo F11, F28, F29; Q07 sostituita); header e menu (Q10, Q11, SH01–SH03) con F43. **Figma non si aggiorna più** (decisione del proprietario, 2026-12-03): in tutto l'indice (anche tablet e desktop) i link Figma restano a versioni vecchie e non fanno fede; fanno fede i sorgenti `mockup/<flusso>/<flusso>.mjs` e i documenti in `context/`. Dettagli in `context/40-mockup-staff.md`.
 
 | id frame | flusso | pagina Figma | nome | stato | tema | schermata d'origine | richiede backend | nuovo rispetto all'app | link Figma |
 |---|---|---|---|---|---|---|---|---|---|

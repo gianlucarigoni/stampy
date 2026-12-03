@@ -462,9 +462,9 @@ Stati riga: default · hover (`surface-2`, puntatore) · focus (anello) · premu
 
 ### 4.9 Header e menu
 
-**Header**: altezza 56; sinistra wordmark segnaposto (`t-wordmark`) o, nell'area staff, **nome del locale attivo** come chip tappabile (cambio locale, MN-4/D33); destra burger 44. Titolo dello **Storico staff include il nome del locale** (MN-5, SH-5). «Indietro»: icona arrow-left 44, secondario.
+**Header**: altezza 56; sinistra wordmark segnaposto (`t-wordmark`) o, nell'area staff, **nome del locale attivo** come chip tappabile (cambio locale, MN-4/D33); destra burger 44. Titolo dello **Storico staff include il nome del locale** (MN-5, SH-5). «Indietro»: icona arrow-left 44, secondario. **Mobile, staff (decisione del proprietario, 2026-12-03, F43)**: header = [«Indietro»] · chip del locale attivo (dove si è e cambio di locale con un tocco) · burger. «Indietro» è **obbligatoria** dove l'app la mostra: Storico locale (→ coda del locale), Profilo, Impostazioni, Elimina account, storico cliente e richiesta aperta dallo storico. Voci del menu come nel codice: Profilo · [Storico locale, solo dentro un locale] · Impostazioni · Esci (separato). «Cambia locale» non è una voce: lo fa il chip (P6).
 **Burger**: default (bordo `field`) · hover (`surface-2`) · focus (anello) · **aperto** (`aria-expanded`: `surface-2` + bordo 2 px `text`) · premuto (scala 0,98) — aperto ≠ focus ≠ premuto.
-**Menu a tendina**: `surface`, bordo 1,5 `field`, raggio 14, ombra livello 1, **larghezza minima 220 px** (oggi ~120 e copre il titolo), voci `min-height 48`, icona + testo, voce attiva = `aria-current` con fondo `surface-2` e barra 4 px `action` (non arancione pieno), separatore sopra **«Esci»** (testo neutro, ultima voce, lontana dalle altre; D32 aperta); segnaposto delle voci finché i ruoli non sono noti (MN-3, PR-8); chiusura con Esc e tocco fuori.
+**Menu a tendina**: `surface`, bordo 1,5 `field`, raggio 14, ombra livello 1, **larghezza minima 220 px** (oggi ~120 e copre il titolo), voci `min-height 48`, icona + testo, voce attiva = `aria-current` con fondo `surface-2` e barra 4 px `action` (non arancione pieno), separatore sopra **«Esci»** (testo neutro, ultima voce, lontana dalle altre; con conferma, D32); segnaposto delle voci finché i ruoli non sono noti (MN-3, PR-8); chiusura con Esc e tocco fuori.
 
 ### 4.10 Header di pagina e passi (/scan, Visita)
 
@@ -472,27 +472,36 @@ Stati riga: default · hover (`surface-2`, puntatore) · focus (anello) · premu
 
 ### 4.11 Card della coda staff
 
-Tutta la gerarchia è in `10-critique-staff.md`; qui la specifica dir-i compatta. Card: `surface`, bordo 1,5 `border`, raggio 14, padding 12, gap interno 12; **prima card**: bordo 2 px `text` + chip «1°». Distanza tra card **16**.
+Riscritta il 2026-12-03 (F43) sul codice di oggi: `QueueCard.vue` e `StaffQueueView.vue` dopo F11, F28 e F29. La versione precedente (chip «1°», preset 1·2·5, «Conferma N timbri», esito con «Annulla» dopo l'invio, card «Scaduta» con la stessa altezza) è nella storia di git. Mockup: `mockup/staff/staff.mjs`, Q01–Q10 (`40-mockup-staff.md` §0). La gerarchia di partenza è in `10-critique-staff.md`.
 
-Struttura (dall'alto): riga meta [chip «1°» · «da 2 min» (13) … «scade tra 6 min» (13; chip avviso nell'ultimo minuto)] → **codice** `t-code` 22 a gruppi («44EE 7A5B»; il testo selezionabile/copiabile è senza spazio) → [se premio] chip «Premio» + «**Consegna: Caffè gratis**» (700; nome: **[backend]** D29, ripiego «Consegna: premio») → [se promozione] pillola «Nuova promozione: la card riparte da zero» → riga **stepper**: − · valore (Unbounded 700 22) · + · preset 1·2·5 · etichetta «prodotti consumati (premio compreso)» → **Conferma {N} timbro/i** (primario, icona check, **48**) → **Rifiuta** (pericolo outline, **48**, **16 px sotto** Conferma; dir-i aveva 10).
+Card: `surface`, bordo 1,5 `border`, raggio 14, padding 12, gap interno 12; distanza tra card **16**. Nessuna card è «prima»: ordine dalla **più nuova in alto** (D28). Le card restano al loro posto finché lo staff non preme «Chiudi».
+
+Struttura della card in attesa (dall'alto):
+1. **Riga meta**: [chip «Nuova» `action`] · «da 30 s» / «da 2 min» (13, `text-2`). Poi a destra «scade tra 5 min» (13); nell'ultimo minuto è invece un chip avviso con orologio «scade tra 45 s», accanto a «da …».
+2. **Codice**: Unbounded 700 22, a gruppi col trattino (`44EE-7A5B`, trattino `text-2`); un tocco lo seleziona tutto.
+3. **Nome del cliente** (700) da `displayName` (D30); se manca, «Nome non indicato» (500, `text-2`).
+4. [se la card è piena] chip «Premio» + «**Consegna: premio**»: nessun nome del premio in coda (D29). [se la promozione è cambiata] chip neutro con freccia circolare «Nuova promozione: la card riparte da zero».
+5. «5 / 10 timbri» (`text-2`; «· card piena» se piena).
+6. **Stepper a griglia su 2 righe** (F28): − (44) · campo largo (Unbounded 700 22, centrato) · + (44); riga 2 «prodotti consumati» (14, `text-2`) solo sotto il campo, così − e + restano centrati sul campo. Ai limiti − / + non sbiadiscono.
+7. **Conferma** (primario, icona check, **48**, senza numero) → **Rifiuta** (pericolo outline, **48**, **16 px sotto**).
+8. **Messaggio sotto i pulsanti, solo quando serve** (nessuna riga riservata: non sposta mai Conferma e Rifiuta).
 
 | Stato | Aspetto |
 |---|---|
-| Default | come sopra |
-| **Nuova** | chip «Nuova» (`action`) per 3 s sulla card; il **contatore sticky** si aggiorna; se la card è fuori schermo compare «↓ 1 nuova» (tocco = scorrimento) |
-| Hover (puntatore) | solo sui bottoni |
-| Focus | anello sul controllo; `aria-label` con il codice (già oggi, mantenere) |
-| Quantità invalida | messaggio **al posto** dell'etichetta («Da 1 a 50.»), campo invalido (§4.2); niente spostamento; **Conferma resta attivo**: al tocco focus sul campo (CQ-10, CQ-11) |
-| Quantità alta | oltre la soglia (**5, da validare con lo staff [V]**) riga di avviso «Stai confermando 25 prodotti»; non calcola timbri né premi (la regola è in `splitStamps`) |
-| In lavorazione (**solo questa card**) | «Conferma» con spinner + «Invio…», pieno; le altre card restano attive (CQ-19; [V] perché oggi si bloccano tutte) |
-| **Esito** (§ sotto) | la card diventa esito in loco |
-| **Scaduta / Già gestita** | la card **resta al suo posto** con la stessa altezza; i controlli sono sostituiti da «Scaduta» / «Già gestita da un collega» (chip neutro + icona) e da «Chiudi»; nessun tocco la rimuove tranne «Chiudi» (D25 default) |
-| Errore su questa card | riga di errore **dentro** la card, con spazio riservato (§5.1) |
+| **Nuova** | chip «Nuova» e alone sul bordo `action`, 2 impulsi da 1,1 s (solo box-shadow; con reduced-motion bordo fisso 3 px); nessun suono né vibrazione (D28) |
+| Quantità non valida | campo invalido (§4.2); dopo il tocco su Conferma o l'uscita dal campo, messaggio rosso sotto i pulsanti: «Minimo 1.», «Massimo 50.», «Inserisci un numero intero da 1 a 50.». **Conferma resta attivo** (D26): il tocco non invia e porta il focus sul campo |
+| Quantità alta | oltre 5 (**soglia da validare con lo staff [V]**) avviso sotto i pulsanti «Stai confermando 25 prodotti.» (`warn-tt`, 700, non annunciato); nessun calcolo di timbri o premi (la regola è in `splitStamps`) |
+| **Invio ritardato** (D27) | il tocco su Conferma o Rifiuta non chiama subito il backend: alert info «Confermo 2 prodotti» / «Rifiuto la richiesta», «{codice} · invio tra 3 s» con barra 4 px che si consuma in 4 s (con reduced-motion niente barra) + bottone secondario «Annulla (3 s)» 48. «Annulla» cancella la chiamata che non è ancora partita |
+| Invio | codice + spinner «Invio…»; le altre card restano attive |
+| **Confermata** | alert successo «Confermata 14:32», «{codice} · +2 timbri» (o «nessun timbro aggiunto»); con premio: chip «Premio» + «Consegna: {nome del premio}» (il nome viene dalla risposta della conferma); se la card si riempie: «Premio disponibile alla prossima visita». Resta finché non si preme ✕ |
+| **Rifiutata** | alert avviso «Rifiutata 14:33», «{codice} · nessun timbro», con ✕ |
+| **Scaduta / Già gestita** (D25, F29) | alert avviso **piccolo** al posto della card, nessuna altezza bloccata. Titolo «Scaduta» / «Già gestita» / «Non più in coda»; «{codice} · HH:MM · nome»; testo «Il cliente può rifare la richiesta.» / «Un collega l'ha già confermata.» (o «…rifiutata.», «…gestita.») / «La richiesta non è più disponibile.»; ✕ «Chiudi {codice}» 44 |
+| Errore dell'azione | sotto i pulsanti, rosso, col codice davanti: «{codice} · Esito non confermato: controlla la coda prima di riprovare.» |
+| Focus | anello sul controllo; `aria-label` con il codice su Conferma, Rifiuta, stepper e campo |
 
-**Esito in loco** (stessa posizione, comprime solo la card toccata, mai le altre): alert successo 3 px `ok` «Confermata · +2 timbri» (o premio rosa: chip + «Consegna: Caffè gratis») con **barra a tempo** 4 px `ok` che si consuma in **4 s** (lineare; reduced-motion: niente barra, solo testo «Annulla (4 s)») + bottone secondario **«Annulla»** 48. Dopo 4 s resta una **riga quieta** «Gestita 14:32 · +2 timbri» con ✕ «Chiudi» 44 (non sparisce da sola; con ≥ 2 esiti «Chiudi tutti»). Rifiutata: stesso schema, tono avviso: «Rifiutata · nessun timbro».
-Onestà sull'annulla: «Annulla» funziona solo se **l'invio è ritardato di 4 s** (D27 a, **[codice]**; consigliato per «Rifiuta» e per Conferma con quantità alta). Un annulla **dopo** un invio immediato = annullamento vero lato backend (D27 b, **[backend]**, decisione di prodotto): **non lo assumo**.
+**Geometria stabile** (F29): la card che lo staff sta guardando non si sposta quando cambiano altezza le card sopra (una scade, arriva una nuova). `useScrollAnchor` compensa lo scroll prima del disegno, senza animazioni; tocchi ignorati per 300 ms dopo un cambio della lista.
 
-**Contatore e banner (sticky, in cima)**: «3 in coda · la più vecchia da 2 min» (chip neutro nel header) · banner avviso «Connessione assente: la coda potrebbe non essere aggiornata (ultimo aggiornamento 14:32). Riprovo…» sticky (ER-4) · coda vuota: puntino che pulsa + «In ascolto · aggiornato alle 14:32» (CQ-17).
+**Barra della coda (sticky, in cima)**: titolo «Richieste» (`t-section`) + chip neutro con orologio «3 in coda · la più vecchia da 4 min»; con la connessione assente, alert avviso dentro la barra: «Connessione assente: la coda potrebbe non essere aggiornata (ultimo aggiornamento 14:32). Riprovo…» (o «Non riesco ad aggiornare la coda (errore N)…»); se lo staff è sceso e arrivano richieste nuove, bottone secondario «↑ 1 nuova» / «↑ N nuove» 48 che riporta in cima. Con 2 o più card chiudibili, bottone secondario «Chiudi tutti» 48 sopra la lista. Coda vuota: «Nessuna richiesta in attesa» + puntino `ok` «In ascolto · aggiornato alle 14:32». Caricamento: 2 scheletri di card.
 
 ### 4.12 Stati vuoti, caricamento, scheletri, toast
 
