@@ -19,6 +19,11 @@ E2E_APP_URL=http://localhost:<porta frontend> npm run e2e
 - **`E2E_SHOTS` è facoltativo**: senza, tutti gli script salvano i PNG in `stampy-frontend/e2e/shots/` (`shotsDir()` di
   `e2e/lib.mjs`), ignorata da git. Impostalo solo se ti serve un'altra cartella, sempre fuori dal repository.
   Prima del commit controlla comunque `git status`: nessun `.png` nuovo o modificato.
+- **Screenshot con il server MCP di Playwright** (`browser_take_screenshot`): scrive solo sotto la cartella principale
+  (`/home/rigoni_g/Personal/stampy/.playwright-mcp/`, ignorata da git) e rifiuta i percorsi nel worktree o nello scratchpad
+  («outside allowed roots»). Salva lì con un nome che inizia con l'ID della task e **spostalo subito** (`mv`) in
+  `stampy-frontend/e2e/shots/` del tuo worktree. È l'unica scrittura ammessa nella cartella principale: non toccare
+  altro lì (gli snapshot `.yml` e i log di console che il server crea da solo restano, sono ignorati da git).
 
 ### Giro di riscaldamento
 
