@@ -7,7 +7,7 @@ Riferimento da leggere quando tocchi il frontend o lanci gli e2e.
 Da `stampy-frontend/`, con `E2E_APP_URL` impostato alla porta del **tuo** frontend (la leggi da `stampy-frontend/.env.local`):
 
 ```bash
-E2E_APP_URL=http://localhost:<porta frontend> E2E_SHOTS=<scratchpad o una cartella fuori dal repository> npm run e2e
+E2E_APP_URL=http://localhost:<porta frontend> npm run e2e
 ```
 
 ### Prima di lanciarli
@@ -16,9 +16,9 @@ E2E_APP_URL=http://localhost:<porta frontend> E2E_SHOTS=<scratchpad o una cartel
   `grep '^OTP_PROVIDER=' stampy-backend/.env`, senza stampare il resto del file, che contiene segreti). Con `gmail` o `both`
   gli e2e mandano **email vere** agli indirizzi `@test.it`: se il valore è diverso, fermati e dillo al proprietario.
   Vale soprattutto per `email-request.mjs`.
-- **`E2E_SHOTS` sempre impostato** su una cartella fuori dal repository (lo scratchpad della sessione). Senza,
-  `profile-cards.mjs` salva i PNG nella cartella corrente ed `email-request.mjs` sovrascrive i file tracciati di
-  `docs/reports/t2-screenshots/`. Prima del commit controlla `git status`: nessun `.png` nuovo o modificato.
+- **`E2E_SHOTS` è facoltativo**: senza, tutti gli script salvano i PNG in `stampy-frontend/e2e/shots/` (`shotsDir()` di
+  `e2e/lib.mjs`), ignorata da git. Impostalo solo se ti serve un'altra cartella, sempre fuori dal repository.
+  Prima del commit controlla comunque `git status`: nessun `.png` nuovo o modificato.
 
 ### Giro di riscaldamento
 

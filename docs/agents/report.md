@@ -17,6 +17,11 @@ I file in `docs/` li aggiorna **solo il proprietario**, con la skill `/docs-sync
 
 Il modello contiene anche "Problemi di ambiente" e "Cosa ho capito e cosa no": compilale (o scrivi "Nessuno").
 
+## Gli screenshot
+
+Gli screenshot (e2e, Playwright, mockup) vanno in `stampy-frontend/e2e/shots/` del worktree, ignorata da git: mai nel
+commit, mai in `docs/`. Nel report scrivi la cartella e i nomi dei file (o lo schema dei nomi), non i PNG.
+
 ## Il totale dei test
 
 Il totale (`BASELINE` in `.claude/skills/verify/scripts/verify.sh`, `CODEBASE.md` §7) lo riallinea `/docs-sync`,

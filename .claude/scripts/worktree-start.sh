@@ -14,14 +14,24 @@ ISSUE="${4:-}"
 [[ "$SLUG" =~ ^[a-z0-9-]+$ ]] || die "slug non valido: usa solo lettere minuscole, numeri e trattini"
 [[ "$KIND" =~ ^(feat|fix|docs|chore)$ ]] || die "tipo non valido: feat|fix|docs|chore"
 
+# Id già usato da un altro worktree (cartella, slot o branch): niente stop, si passa a <id>-2, <id>-3, …
+# L'agente deve poi usare l'id scelto e segnalarlo nel report (ID del backlog doppio: decide il proprietario).
+# Anche il database: un orfano farebbe fallire CREATE DATABASE e la pulizia lo cancellerebbe.
+require_docker
+id_taken() { [ -e "$WT_ROOT/$1" ] || [ -e "$(slot_file "$1")" ] \
+  || git -C "$MAIN_ROOT" show-ref --verify --quiet "refs/heads/$KIND/$1-$SLUG" \
+  || [ -n "$(db_psql -tA -c "SELECT 1 FROM pg_database WHERE datname = '$(db_name_for "$1")'")" ]; }
+if id_taken "$ID"; then
+  BASE_ID="$ID"; n=2
+  while id_taken "$BASE_ID-$n"; do n=$((n + 1)); done
+  ID="$BASE_ID-$n"
+  echo "⚠ l'id $BASE_ID è già usato da un altro worktree: uso $ID (cartella, branch, database, report e worktree-finish.sh $ID)" >&2
+fi
+
 BRANCH="$KIND/$ID-$SLUG"
 WT_DIR="$WT_ROOT/$ID"
 DB="$(db_name_for "$ID")"
-
-[ -e "$WT_DIR" ] && die "esiste già $WT_DIR (task già avviata?)"
-git -C "$MAIN_ROOT" show-ref --verify --quiet "refs/heads/$BRANCH" && die "il branch $BRANCH esiste già"
 [ -f "$MAIN_ROOT/stampy-backend/.env" ] || die "manca stampy-backend/.env nella cartella principale"
-require_docker
 
 mkdir -p "$SLOTS_DIR"
 exec 9>"$LOCK_FILE"

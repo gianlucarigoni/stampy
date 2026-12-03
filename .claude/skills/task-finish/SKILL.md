@@ -29,6 +29,18 @@ Stop servers **by port only**, as above. Never `pkill -f` (any pattern, not even
 matches the tool's own shell and kills it, exit 144). If the owner started the server, ask them to stop it; do not
 do it unannounced.
 
+## Rebase on `main` before finishing (when asked, or when `main` moved)
+
+Your changes are usually not committed yet (`worktree-finish.sh` commits them). Rebase with `--autostash`, so you do
+not have to commit first:
+
+```bash
+git fetch origin && git rebase --autostash origin/main
+```
+
+On a conflict (in the rebase or when the stash is re-applied) **stop and tell the owner**: `git rebase --abort`, then
+wait. After the rebase, re-run `/verify` (and the e2e you touched) before step 3.
+
 ## 3. Finish
 
 Before running the script, check that the main checkout is on `main` (the script stops with «la cartella principale non è su main» otherwise, e.g. when the owner has a docs branch open there):
