@@ -7,8 +7,8 @@ const V = 'Bar Pasticceria Rossi';
 const hdr = (o = {}) => header({ venue: V, ...o });
 const shell = (inner, { top = 6, open = false, clip = false, back = false, h = hdr } = {}) => `${h({ open, back })}<main class="page tight" ${clip ? 'data-clip' : ''} style="padding-top:${top}px">${inner}</main>`;
 const mini = (title, inner) => `<div class="tav-i">${cap(title)}${inner}</div>`;
-// F43: voci del menu come nel codice (F17, F24); il cambio di locale lo fa il chip nell'header (P6), non una voce
-const menuStaff = menuPanel([{ icon: 'user', label: 'Profilo' }, { icon: 'clock-counter-clockwise', label: 'Storico locale' }, { icon: 'gear', label: 'Impostazioni' }, '-', { icon: 'sign-out', label: 'Esci' }]);
+// F43/F44: voci del menu come nel codice; «Cambia locale» (2 o più locali) porta a «I tuoi locali», insieme al chip nell'header (P6)
+const menuStaff = menuPanel([{ icon: 'user', label: 'Profilo' }, { icon: 'clock-counter-clockwise', label: 'Storico locale' }, { icon: 'swap', label: 'Cambia locale' }, { icon: 'gear', label: 'Impostazioni' }, '-', { icon: 'sign-out', label: 'Esci' }]);
 
 // ---- coda mobile allineata al codice di oggi (F41, 2026-12-03): QueueCard.vue + StaffQueueView.vue dopo F11, F28, F29 ----
 // più nuova in alto (D28), nome del cliente (D30), niente «1°» né preset 1·2·5, «Conferma» senza numero, stepper a griglia su 2 righe
