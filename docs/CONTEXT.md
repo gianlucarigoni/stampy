@@ -3,7 +3,7 @@
 > Documento **statico**: si modifica solo quando cambia una decisione (prodotto, architettura,
 > sicurezza), non per riportare avanzamenti. Lo stato del codice vive in `CODEBASE.md`, ciò
 > che resta da fare in `BACKLOG.md`, la storia in `archive/`.
-> Ultima revisione: 28 ottobre 2026.
+> Ultima revisione: 3 dicembre 2026 (§4.9 fonti di design, §5.7 anonimizzazione implementata).
 
 ---
 
@@ -159,6 +159,8 @@ Non iniziata.
 - **Istruzioni per gli agenti** (2026-11-27): sono a tre livelli: `AGENTS.md` (regole sempre
   caricate, circa 140 righe), skill `task-start`/`task-finish` (procedure con comandi) e
   `docs/agents/` (riferimenti letti solo quando servono). Ogni regola sta in un solo punto.
+- **Fonti di design** (2026-12-03): Figma non si aggiorna più; fanno fede
+  `design-review/mockup/*.mjs` e `design-review/context/`.
 
 ## 5. Decisioni — auth e sessioni
 
@@ -266,7 +268,8 @@ una struttura estendibile ad Apple e telefono senza riscritture.
   tipo di evento; niente IP, niente dominio dell'email, niente codici.
 - **Gli utenti non si cancellano, si anonimizzano** (GDPR): identità rimosse, email e
   dati personali svuotati, `anonymized_at` impostato, sessioni revocate; i log di timbri ed
-  eventi restano. La procedura non è ancora implementata (vedi `BACKLOG.md`).
+  eventi restano. Implementata con B4 (cliente, self-service) e B40 (owner, staff e admin:
+  `scripts/remove-member.ts` e `scripts/anonymize-member.ts`, solo il team).
 - Retention di `otp_challenges`/`auth_events`: **rimandata a prima del primo utente reale**.
 
 ## 6. Decisioni — dati (invarianti)
