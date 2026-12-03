@@ -7,7 +7,8 @@ import authEventsSrv from "../auth-events/auth-events.service";
 export class AccountService {
   /**
    * Chi gestisce un locale (owner/staff) o la piattaforma non può eliminare l'account dalla UX:
-   * come gestirlo è una decisione aperta (BACKLOG B4b). Legge sempre dal DB, mai dalla sessione.
+   * lo elimina solo il team Stampy con `scripts/anonymize-member.ts` (decisione B4b, script B40).
+   * Legge sempre dal DB, mai dalla sessione.
    */
   async isDeletionBlocked(userId: string, tx?: DbOrTx): Promise<boolean> {
     const conn = tx ?? db;
