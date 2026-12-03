@@ -6,8 +6,11 @@
 // F22: Esito "Premio" (after "Approvate") → status=approved&reward=true; Timbri stays; chip "Esito: Premio" with the gift icon.
 // F23: customer rows are links to /r/:id (state from=history): no "Richiedi di nuovo", no reward dialog, no current balance;
 //   "Indietro" = router.back() with the same filters and the focus on that row; staff rows stay plain.
+// F25: «Gestita da me» switch, staff only, only with more than one member (B50 memberCount): handledByMe=true in the
+//   request, chip, URL, "Filtri · N", reset on a venue change; never for the owner or the customer. F34: Dal/Al have
+//   aria-describedby only while the Periodo message exists.
 //   npm run dev, then from stampy-frontend/:   E2E_APP_URL=http://localhost:<port> node e2e/history.mjs
-import { APP, check, cleanup, createFixtures, createVenue, finish, openBrowser, pageFor, section, seedRequests } from './lib.mjs'
+import { APP, check, cleanup, createFixtures, createVenue, finish, newUser, openBrowser, pageFor, psql, section, seedRequests } from './lib.mjs'
 
 let browser
 // Esito is an AppSelect: `statusVal` is the label on its button ("Tutti", "Approvate", …); `pick` opens it and clicks an option.
@@ -81,6 +84,7 @@ try {
 
   section('Staff: filters, chips, URL')
   await toggle.click()
+  check('F25: the staff member is the only member → no «Gestita da me» in the DOM', (await staff.locator('#h-mine').count()) === 0 && (await staff.getByRole('switch').count()) === 0)
   check('toggle opens the panel; legend Periodo, no Timbri with Esito "Tutti" (F21)', (await toggle.getAttribute('aria-expanded')) === 'true' && (await staff.locator('legend', { hasText: 'Timbri' }).count()) === 0 && (await staff.locator('legend', { hasText: 'Periodo' }).count()) === 1)
   histReqs.length = 0
   await pick(staff, 'Approvate'); await settle()
@@ -329,6 +333,125 @@ try {
   check('retry works, error gone', (await staff.getByText('Non siamo riusciti a caricare altre').count()) === 0)
   await staff.unroute('**/requests/history**')
   check('no unexpected 4xx/5xx for staff', net.length === 0, net.join(' | '))
+
+  section('F34: Dal/Al described by the Periodo message only while it exists')
+  await staff.goto(`${APP}/staff/${V}/history`)
+  await rowsEl().first().waitFor()
+  await staff.getByRole('button', { name: /^Filtri/ }).click()
+  const descOf = () => Promise.all(['#h-from', '#h-to'].map((q) => staff.locator(q).getAttribute('aria-describedby')))
+  check('no Periodo message → Dal and Al have no aria-describedby', (await descOf()).every((d) => d === null) && (await staff.locator('#h-period-msg').count()) === 0, (await descOf()).join(' '))
+  await staff.locator('#h-to').fill(await day(1)); await settle()
+  check('future date → both point to #h-period-msg, which exists', (await descOf()).every((d) => d === 'h-period-msg') && (await staff.locator('#h-period-msg').count()) === 1, (await descOf()).join(' '))
+  await staff.locator('#h-to').fill(''); await settle()
+  check('message gone → aria-describedby gone again', (await descOf()).every((d) => d === null), (await descOf()).join(' '))
+
+  section('F25: «Gestita da me» (staff, venue with 2 members)')
+  // A second member (the owner) in both venues, the staff member also in the second venue: both venues have 2 members.
+  const owner = newUser('owner')
+  psql(`INSERT INTO venue_members (user_id, venue_id, role) VALUES ('${owner.id}','${V}','owner'), ('${owner.id}','${V2}','owner'), ('${fx.staff.id}','${V2}','staff')`)
+  seedRequests(V, c2, owner, [{ ago: '3 hours', status: 'approved', added: 1 }, { ago: '4 hours', status: 'rejected' }, { ago: '5 hours', status: 'approved', added: 2 }])
+  const mineTotal = () => Number(psql(`SELECT count(*) FROM stamp_requests WHERE venue_id='${V}' AND resolved_by='${fx.staff.id}'`))
+  const allTotal = () => Number(psql(`SELECT count(*) FROM stamp_requests WHERE venue_id='${V}'`))
+  histReqs.length = 0
+  await staff.goto(`${APP}/staff/${V}/history`)
+  await rowsEl().first().waitFor()
+  await staff.getByRole('button', { name: /^Filtri/ }).click()
+  const sw = staff.getByRole('switch', { name: 'Gestita da me' })
+  await sw.waitFor({ state: 'attached' })
+  const swRow = staff.locator('#h-panel .app-switch')
+  check('switch present: a checkbox with role=switch, labelled «Gestita da me», off', (await sw.count()) === 1 && (await sw.evaluate((e) => e.tagName === 'INPUT' && e.type === 'checkbox')) && !(await sw.isChecked()))
+  check('the whole row is the target: >= 44 px tall, as wide as the panel row', (await swRow.boundingBox()).height >= 44 && Math.abs((await sw.boundingBox()).width - (await swRow.boundingBox()).width) < 1, JSON.stringify(await swRow.boundingBox()))
+  check('placed right after Esito, before Periodo', await staff.evaluate(() => { const kids = [...document.querySelector('#h-panel').children]; const i = kids.findIndex((k) => k.querySelector?.('#h-status') || k.id === 'h-status'); return kids[i + 1]?.classList.contains('app-switch') }))
+  check('off: the first request has no handledByMe', histReqs.length >= 1 && histReqs.every((u) => !/handledByMe/.test(u)), histReqs.join(' '))
+  check('total without the switch = every request of the venue', (await staff.locator('.hist-count').innerText()) === `${allTotal()} richieste`, await staff.locator('.hist-count').innerText())
+  histReqs.length = 0
+  await sw.click(); await settle()
+  check('on → URL ?handledByMe=true, request query EXACTLY ?handledByMe=true, first page', query() === '?handledByMe=true' && histReqs.length === 1 && histSearch(histReqs[0]) === '?handledByMe=true', `${query()} ${histReqs.join(' ')}`)
+  check('on → aria-checked true; only the requests resolved by the staff member', (await sw.isChecked()) && (await staff.locator('.hist-count').innerText()) === `${mineTotal()} richieste`, await staff.locator('.hist-count').innerText())
+  check('chip «Gestita da me», removable (>= 44 px), "Filtri · 1", "Azzera" shown', (await staff.locator('.hist-chip', { hasText: /^Gestita da me$/ }).count()) === 1 && (await staff.getByRole('button', { name: 'Rimuovi filtro: Gestita da me' }).boundingBox()).height >= 44 && /Filtri · 1/.test(await staff.getByRole('button', { name: /^Filtri/ }).innerText()) && (await staff.getByRole('button', { name: 'Azzera', exact: true }).count()) === 1)
+  histReqs.length = 0
+  await staff.getByRole('button', { name: 'Carica altri' }).click()
+  await staff.waitForTimeout(700)
+  check('"Carica altri" keeps handledByMe=true (with the cursor)', histReqs.length === 1 && /handledByMe=true/.test(histReqs[0]) && /cursor=/.test(histReqs[0]), histReqs.join(' '))
+  histReqs.length = 0
+  await pick(staff, 'Approvate'); await settle()
+  check('with Esito "Approvate" → ?status=approved&handledByMe=true (AND), "Filtri · 2"', query() === '?status=approved&handledByMe=true' && histReqs.length === 1 && histSearch(histReqs[0]) === '?status=approved&handledByMe=true' && /Filtri · 2/.test(await staff.getByRole('button', { name: /^Filtri/ }).innerText()), `${query()} ${histReqs.join(' ')}`)
+  await staff.goBack(); await settle()
+  check('Back → ?handledByMe=true, switch still on, Esito "Tutti"', query() === '?handledByMe=true' && (await sw.isChecked()) && (await statusVal(staff)) === 'Tutti', query())
+  await staff.goBack(); await settle()
+  check('Back again → no filter, switch off', query() === '' && !(await sw.isChecked()), query())
+  await staff.goForward(); await settle()
+  check('Forward → switch on again', query() === '?handledByMe=true' && (await sw.isChecked()), query())
+  await staff.getByRole('button', { name: 'Rimuovi filtro: Gestita da me' }).click(); await settle()
+  check('removing the chip turns the switch off; empty query', query() === '' && !(await sw.isChecked()) && (await staff.locator('.hist-chip').count()) === 0, query())
+  await sw.focus(); await staff.keyboard.press('Space'); await settle()
+  check('keyboard: Space toggles it; focus ring (3 px) on the track', (await sw.isChecked()) && query() === '?handledByMe=true' && (await staff.locator('#h-panel .app-switch-track').evaluate((e) => getComputedStyle(e).outlineWidth)) === '3px')
+  histReqs.length = 0
+  await pick(staff, 'In attesa'); await settle()
+  check('no match with the switch → «Nessuna richiesta gestita da te con questi filtri.» + "Azzera filtri"', (await staff.getByText('Nessuna richiesta gestita da te con questi filtri.').count()) === 1 && (await staff.getByRole('button', { name: 'Azzera filtri' }).count()) === 1)
+  await staff.getByRole('button', { name: 'Azzera filtri' }).click(); await settle()
+  check('"Azzera filtri" turns the switch off too', query() === '' && !(await sw.isChecked()))
+  await sw.click(); await pick(staff, 'Approvate'); await settle()
+  histReqs.length = 0
+  await staff.locator('#h-min').fill('5'); await staff.locator('#h-max').fill('2'); await settle()
+  check('«Correggi i filtri» with the switch on: no request, the switch keeps its state', (await staff.getByRole('heading', { name: 'Correggi i filtri' }).count()) === 1 && histReqs.length === 0 && (await sw.isChecked()))
+  await staff.locator('#h-max').fill('9'); await settle()
+  check('fixed → request with status, minStamps and handledByMe', query() === '?status=approved&handledByMe=true&minStamps=5&maxStamps=9' && /handledByMe=true/.test(histReqs.at(-1) ?? ''), query())
+  check('no horizontal scroll at 360 px with the switch and 3 chips', !(await overflow(staff)))
+  histReqs.length = 0
+  await staff.goto(`${APP}/staff/${V}/history?handledByMe=true`)
+  await rowsEl().first().waitFor()
+  check('reload of ?handledByMe=true → chip, "Filtri · 1", request with handledByMe', (await staff.locator('.hist-chip', { hasText: /^Gestita da me$/ }).count()) === 1 && /Filtri · 1/.test(await staff.getByRole('button', { name: /^Filtri/ }).innerText()) && histReqs.length >= 1 && histReqs.every((u) => /handledByMe=true/.test(u)), histReqs.join(' '))
+  await staff.getByRole('button', { name: /^Filtri/ }).click()
+  check('the switch is on after the reload', await sw.isChecked())
+  histReqs.length = 0
+  await staff.getByRole('button', { name: /^Locale attivo/ }).click()
+  await staff.getByRole('link', { name: /E2E Secondo/ }).click()
+  await staff.waitForURL(`**/staff/${V2}/history`)
+  await rowsEl().first().waitFor()
+  await staff.getByRole('button', { name: /^Filtri/ }).click()
+  check('venue change from the header → switch off, no chip, request without handledByMe', !(await sw.isChecked()) && (await staff.locator('.hist-chip').count()) === 0 && histReqs.length >= 1 && histReqs.every((u) => !/handledByMe/.test(u) && u.includes(V2)), histReqs.join(' '))
+  histReqs.length = 0
+  await staff.goto(`${APP}/staff/${V}/history?handledByMe=false`)
+  await rowsEl().first().waitFor()
+  check('handledByMe=false in the URL is ignored (never sent)', histReqs.every((u) => !/handledByMe/.test(u)) && (await staff.locator('.hist-chip').count()) === 0, histReqs.join(' '))
+  check('no unexpected 4xx/5xx for staff (F25)', net.length === 0, net.join(' | '))
+
+  section('F25: never for the owner nor the customer')
+  const own2 = await pageFor(browser, owner.token, { width: 360, height: 800 })
+  const ownerReqs = []
+  own2.on('request', (r) => { if (r.url().includes('/requests/history')) ownerReqs.push(r.url()) })
+  await own2.goto(`${APP}/staff/${V}/history`)
+  await own2.locator('li[data-row]').first().waitFor()
+  await own2.getByRole('button', { name: /^Filtri/ }).click()
+  await own2.waitForTimeout(500)
+  check('owner of a venue with 2 members: no switch in the DOM', (await own2.locator('#h-mine').count()) === 0 && (await own2.getByRole('switch').count()) === 0)
+  await own2.goto(`${APP}/staff/${V}/history?handledByMe=true`)
+  await own2.waitForURL((u) => !u.search.includes('handledByMe'), { timeout: 3000 }).catch(() => {})
+  await own2.waitForTimeout(800)
+  check('owner with ?handledByMe=true → dropped from the URL (replace), no chip, last request without it', !own2.url().includes('handledByMe') && (await own2.locator('.hist-chip').count()) === 0 && !/handledByMe/.test(ownerReqs.at(-1) ?? ''), `${own2.url()} ${ownerReqs.at(-1)}`)
+  await own2.context().close()
+  const solo = newUser('solo')
+  const V3 = createVenue('E2E Solo')
+  psql(`INSERT INTO venue_members (user_id, venue_id, role) VALUES ('${solo.id}','${V3}','staff')`)
+  seedRequests(V3, c2, solo, [{ ago: '1 hour', status: 'approved', added: 1 }])
+  const soloPage = await pageFor(browser, solo.token, { width: 390, height: 800 })
+  const soloReqs = []
+  soloPage.on('request', (r) => { if (r.url().includes('/requests/history')) soloReqs.push(r.url()) })
+  await soloPage.goto(`${APP}/staff/${V3}/history?handledByMe=true`)
+  await soloPage.waitForURL((u) => !u.search.includes('handledByMe'), { timeout: 3000 }).catch(() => {})
+  await soloPage.locator('li[data-row]').first().waitFor()
+  await soloPage.getByRole('button', { name: /^Filtri/ }).click()
+  check('staff alone in its venue (390 px): no switch, ?handledByMe=true dropped', (await soloPage.getByRole('switch').count()) === 0 && !soloPage.url().includes('handledByMe') && !/handledByMe/.test(soloReqs.at(-1) ?? ''), `${soloPage.url()} ${soloReqs.at(-1)}`)
+  await soloPage.context().close()
+  const cuReqs = []
+  const cuh = await pageFor(browser, c1.token, { width: 390, height: 800 })
+  cuh.on('request', (r) => { if (r.url().includes('/requests/mine')) cuReqs.push(r.url()) })
+  await cuh.goto(`${APP}/history?handledByMe=true`)
+  await cuh.locator('li[data-row]').first().waitFor()
+  await cuh.getByRole('button', { name: /^Filtri/ }).click()
+  check('customer: no switch, handledByMe never sent (B50 would answer 400)', (await cuh.getByRole('switch').count()) === 0 && cuReqs.length >= 1 && cuReqs.every((u) => !/handledByMe/.test(u)) && (await cuh.locator('.hist-chip').count()) === 0, cuReqs.join(' '))
+  await cuh.context().close()
 
   section('Authorization')
   const cu = await pageFor(browser, c1.token)

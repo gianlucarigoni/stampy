@@ -15,6 +15,7 @@ import AppSelect from '@/components/ui/AppSelect.vue'
 import AppSkeleton from '@/components/ui/AppSkeleton.vue'
 import AppStatusChip from '@/components/ui/AppStatusChip.vue'
 import AppStatusLine from '@/components/ui/AppStatusLine.vue'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 import RewardDialog from '@/components/RewardDialog.vue'
 import StampCard from '@/components/StampCard.vue'
 import { focusFirstInvalid } from '@/utils/focus'
@@ -47,6 +48,7 @@ async function tap() {
     network.value = true // the field stays neutral: the value was fine, the network was not
   }, 1200)
 }
+const mine = ref(false)
 const venue = ref('')
 const venueOptions = [
   { value: '', label: 'Tutti i locali' },
@@ -113,6 +115,12 @@ const menuItems = [
         <h2 id="d-select">Menu a tendina (F20)</h2>
         <AppSelect v-model="venue" label="Locale" :options="venueOptions" />
         <p class="mb-0">Scelto: «{{ venue || 'Tutti i locali' }}»</p>
+      </section>
+
+      <section class="d-flex flex-column gap-3" aria-labelledby="d-switch">
+        <h2 id="d-switch">Interruttore (F25)</h2>
+        <AppSwitch v-model="mine" label="Gestita da me" />
+        <p class="mb-0">Stato: {{ mine ? 'acceso' : 'spento' }}</p>
       </section>
 
       <section class="d-flex flex-column gap-3" aria-labelledby="d-alert">

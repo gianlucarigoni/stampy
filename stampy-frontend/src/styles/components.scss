@@ -784,3 +784,73 @@
   height: 2.75rem;
   border-radius: 99px;
 }
+
+// --- F25: on/off switch (AppSwitch), e.g. «Gestita da me» in the staff history ------------------------------------------
+// The whole row is the target (48 px): the checkbox is stretched over it, invisible. Off = surface track with the field
+// border (≥ 3:1); on = action track with a check in the knob (never colour alone).
+.app-switch {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 3rem;
+}
+.app-switch-input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  &:focus-visible {
+    outline: none;
+  }
+}
+.app-switch-label {
+  font: 700 1rem/1.2 "Figtree", system-ui, sans-serif;
+  color: var(--app-text);
+}
+.app-switch-track {
+  position: relative;
+  flex: none;
+  width: 3.25rem;
+  height: 2rem;
+  background: var(--app-surface);
+  border: var(--app-field-bw, 2px) solid var(--app-field);
+  border-radius: 99px;
+  transition: background-color var(--app-dur-state) var(--app-ease-state), border-color var(--app-dur-state) var(--app-ease-state);
+}
+.app-switch-knob {
+  position: absolute;
+  top: 50%;
+  left: 0.1875rem;
+  display: grid;
+  place-items: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  color: var(--app-text);
+  background: var(--app-field);
+  border-radius: 50%;
+  transform: translateY(-50%);
+  transition: left var(--app-dur-state) var(--app-ease-state), background-color var(--app-dur-state) var(--app-ease-state);
+}
+.app-switch-input:checked ~ .app-switch-track {
+  background: var(--app-action);
+  border-color: var(--app-action-bd);
+  .app-switch-knob {
+    left: calc(100% - 1.375rem - 0.1875rem);
+    background: var(--app-surface);
+  }
+}
+.app-switch-input:focus-visible ~ .app-switch-track {
+  outline: 3px solid var(--app-ring);
+  outline-offset: 2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .app-switch-input:not(:checked):hover ~ .app-switch-track {
+    background: var(--app-surface-2);
+  }
+}
