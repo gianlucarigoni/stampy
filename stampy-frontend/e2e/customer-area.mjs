@@ -4,15 +4,39 @@
 import { APP, check, createFixtures, finish, newUser, openBrowser, pageFor, psql, section } from './lib.mjs'
 
 let browser
+const TARGETS = 'main button, main a, header button, dialog button'
+// T11: measure only a settled page. A target sized by its image (the Wallet badge: `height: auto`, max 48 px) is only
+// its 8 px padding on each side until the SVG has loaded, so wait until every image inside a target is done (loaded or
+// failed: a broken one must still be measured, small) and the targets' boxes are the same on two consecutive frames.
+// The predicate runs once per frame (polling 'raf') and must be synchronous: a returned Promise is truthy and would end
+// the wait at once. If it never settles, measure anyway: the check then shows what is wrong.
+const settled = async (page) => {
+  await page.evaluate(() => delete window.__e2eBoxes)
+  return page
+    .waitForFunction(
+      (sel) => {
+        const targets = [...document.querySelectorAll(sel)]
+        const loaded = targets.every((e) => [...e.querySelectorAll('img')].every((i) => i.complete))
+        const boxes = loaded ? targets.map((e) => { const b = e.getBoundingClientRect(); return `${b.width}x${b.height}` }).join() : null
+        const same = boxes !== null && boxes === window.__e2eBoxes
+        window.__e2eBoxes = boxes
+        return same
+      },
+      TARGETS,
+      { polling: 'raf', timeout: 10_000 },
+    )
+    .then(() => '', () => ' [not settled after 10 s]')
+}
 const audit = async (page, name) => {
-  const r = await page.evaluate(() => ({
+  const note = await settled(page)
+  const r = await page.evaluate((sel) => ({
     hscroll: document.documentElement.scrollWidth > window.innerWidth,
-    small: [...document.querySelectorAll('main button, main a, header button, dialog button')]
+    small: [...document.querySelectorAll(sel)]
       .filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && (b.height < 43.5 || b.width < 43.5) })
       .map((e) => (e.textContent || e.getAttribute('aria-label') || '').trim().slice(0, 24)),
-  }))
+  }), TARGETS)
   check(`${name}: no horizontal scroll`, !r.hscroll)
-  check(`${name}: tap targets >= 44 px`, r.small.length === 0, r.small.join(' | '))
+  check(`${name}: tap targets >= 44 px`, r.small.length === 0, r.small.join(' | ') + note)
 }
 
 try {
