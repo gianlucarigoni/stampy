@@ -247,6 +247,39 @@ $latin: "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, 
   --bs-border-color-translucent: var(--app-border);
 }
 
+// --- Responsive foundations (F13-1, 50-responsive-spec §1) -------------------------------------------------------------
+// Breakpoints of our own rules in em (`48em` tablet, `62em` desktop): enlarged text moves the layout like zoom does.
+// Bootstrap's own classes stay in px. Below 48em nothing changes: the phone layout is the approved one.
+// Same values in composables/useMediaQuery.ts.
+$bp-tablet: 48em;
+$bp-desktop: 62em;
+$bp-desktop-max: 61.98em; // "below desktop" (staff header links icon only)
+:root {
+  --app-page-m: 1rem; // side margin of the page
+  --app-sticky-top: 0px; // height of the sticky header: where other sticky bars stop (0 on the phone, no sticky header)
+}
+@media (min-width: $bp-tablet) {
+  :root {
+    --app-page-m: 2rem;
+    --app-sticky-top: 4rem; // header 64
+  }
+  // WCAG 2.4.11: an element brought into view by the focus never ends up under the sticky header (64 + 16 of air).
+  html {
+    scroll-padding-top: calc(var(--app-sticky-top) + 1rem);
+  }
+}
+@media (min-width: $bp-desktop) {
+  :root {
+    --app-page-m: 2.5rem;
+  }
+}
+// Very little height (400% zoom, a phone in landscape at 200%): the header scrolls away instead of covering the page (§6).
+@media (min-width: $bp-tablet) and (max-height: 31em) {
+  :root {
+    --app-sticky-top: 0px;
+  }
+}
+
 // --- Type -------------------------------------------------------------------------------------------------------------
 h1,
 .h1 {
@@ -264,6 +297,13 @@ label {
   h1,
   .h1 {
     font-size: 1.5rem; // Unbounded is wide: smaller on very narrow phones
+  }
+}
+// D41: t-title 28 → 32 from the tablet (the other steps of the scale do not change).
+@media (min-width: $bp-tablet) {
+  h1,
+  .h1 {
+    font-size: 2rem;
   }
 }
 
@@ -463,6 +503,13 @@ main:focus {
 
 @import "components";
 @import "customer";
+
+// D41: t-big (number of stamps) 38 → 44 from the tablet. After customer.scss, which sets the phone size.
+@media (min-width: $bp-tablet) {
+  .t-big {
+    font-size: 2.75rem;
+  }
+}
 
 // --- Motion: only CSS, and off when the user asks for less ---------------------------------------------------------------
 @media (prefers-reduced-motion: reduce) {

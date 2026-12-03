@@ -363,6 +363,180 @@
     }
   }
 }
+// «Vai al contenuto» (D42): first Tab stop, hidden until it has the focus; then a small card in the top-left corner,
+// above the sticky header. Always absolute, so showing it never moves the header.
+.skip-link {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 1100;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  font: 700 1rem/1.25 "Figtree", system-ui, sans-serif;
+  color: var(--app-text);
+  background: var(--app-surface);
+  border: 1.5px solid var(--app-field);
+  border-radius: 0.75rem;
+  &:not(:focus) {
+    @include visually-hidden;
+  }
+}
+
+// Page shell (AppLayout, login). Phone: the narrow column of `.container.narrow` with 16 px above and below, as before.
+.app-shell {
+  padding-top: 1rem;
+  padding-bottom: 1rem;
+}
+// Tablet and desktop (D34): a 64 px sticky header across the whole width, its content aligned with the widest page
+// column (1100 of content, 50 §1); below it the page column of the route (`meta.width`).
+@media (min-width: $bp-tablet) {
+  .app-shell {
+    max-width: none;
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+  }
+  .app-shell > .app-header {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 4rem;
+    margin: 0;
+    padding-inline: max(var(--app-page-m), calc((100% - 68.75rem) / 2));
+    background: var(--app-surface);
+    border-bottom: 1.5px solid var(--app-border);
+  }
+  .app-main {
+    width: 100%;
+    max-width: calc(32rem + 2 * var(--app-page-m)); // `col`: customer column 512 (D36)
+    margin: 0 auto;
+    padding: 2rem var(--app-page-m) 3rem;
+  }
+  .app-main-list {
+    max-width: calc(45rem + 2 * var(--app-page-m)); // 720: history (D39 a)
+  }
+  .app-main-venues {
+    max-width: calc(35rem + 2 * var(--app-page-m)); // 560: venue list
+  }
+  .app-main-wide {
+    max-width: calc(68.75rem + 2 * var(--app-page-m)); // 1100 of content: staff queue
+  }
+  // Login (D37 a): the card 480 centred across and down in the space under the header; padding 32.
+  .app-main-login {
+    flex: 1;
+    display: grid;
+    align-content: center;
+    max-width: calc(30rem + 2 * var(--app-page-m));
+    > .card {
+      padding: 2rem;
+    }
+  }
+}
+@media (min-width: $bp-tablet) and (max-height: 31em) {
+  .app-shell > .app-header {
+    position: static;
+  }
+}
+
+// Header links (tablet/desktop, D34 A): 44 px tall, the current page with `aria-current`, `surface-2` and a 4 px
+// `action` bar on the bottom edge of the header (current ≠ focus ≠ hover, 50 §2 and §5).
+.app-nav {
+  flex: 1 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: 0.5rem;
+}
+.app-nav-grow {
+  flex: 1;
+}
+.app-nav-item {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0 0.875rem;
+  font: 700 1rem/1.2 "Figtree", system-ui, sans-serif;
+  color: var(--app-text);
+  white-space: nowrap;
+  text-decoration: none;
+  background: none;
+  border: 0;
+  border-radius: 0.75rem;
+  .app-icon {
+    flex: none;
+  }
+  &[aria-current="page"] {
+    background: var(--app-surface-2);
+    cursor: default;
+    &::after {
+      content: "";
+      position: absolute;
+      left: 0.75rem;
+      right: 0.75rem;
+      bottom: calc((2.75rem - 4rem) / 2 - 0.75px); // on the bottom edge of the 64 px header, over its border
+      height: 4px;
+      border-radius: 2px 2px 0 0;
+      background: var(--app-action);
+    }
+  }
+}
+// «Esci», and Profilo / Impostazioni in the staff header: quieter than the main links (mockup F39).
+.app-nav-quiet,
+.app-nav-staff .app-nav-side {
+  font-weight: 600;
+  color: var(--app-text-2);
+}
+.app-nav-sep {
+  flex: none;
+  width: 1.5px;
+  height: 1.75rem;
+  margin: 0 0.25rem;
+  background: var(--app-border);
+}
+// Queue counter (F39-4): dark chip, the number; the link says «N richieste in coda» to a screen reader.
+.app-nav-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  padding: 0 0.4375rem;
+  font: 700 0.8125rem/1 "Figtree", system-ui, sans-serif;
+  color: var(--app-bg);
+  background: var(--app-text);
+  border-radius: 99px;
+}
+.app-nav-skeleton {
+  width: 12rem;
+  height: 0.875rem;
+}
+// Staff header below the desktop (F39-6, D34): Profilo, Impostazioni and Esci as 44 px icons; the text stays for
+// screen readers (it is the link's name).
+@media (max-width: $bp-desktop-max) {
+  .app-nav-staff .app-nav-side {
+    justify-content: center;
+    width: 2.75rem;
+    padding: 0;
+    .app-nav-label {
+      @include visually-hidden;
+    }
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .app-nav-item:hover:not([aria-current="page"]) {
+    background: var(--app-surface-2);
+    cursor: pointer;
+  }
+}
+
 .app-menu-skeleton {
   display: flex;
   align-items: center;
@@ -632,7 +806,7 @@
 }
 .hist-day-title {
   position: sticky;
-  top: 0;
+  top: var(--app-sticky-top); // under the sticky header from the tablet (0 on the phone)
   z-index: 2;
   margin: 0;
   padding: 0.5rem 0.125rem 0.375rem;

@@ -8,8 +8,11 @@ import SignOutDialog from '@/components/SignOutDialog.vue'
 import VenueSwitcher from '@/components/VenueSwitcher.vue'
 import AppAlert from '@/components/ui/AppAlert.vue'
 import AppIconButton from '@/components/ui/AppIconButton.vue'
+import AppIcon from '@/components/ui/AppIcon.vue'
 import AppMenu, { type MenuItem } from '@/components/ui/AppMenu.vue'
 import { useAuth } from '@/composables/useAuth'
+import { TABLET_UP, useMediaQuery } from '@/composables/useMediaQuery'
+import { queueCount } from '@/composables/useQueueCount'
 import { requestOrigin } from '@/utils/requestOrigin'
 
 const route = useRoute()
@@ -114,11 +117,60 @@ const switcherVenues = computed(() => (staffVenueId.value ? memberships.value : 
 // Roles unknown yet on a staff screen: the menu keeps a placeholder instead of jumping when the links appear (21 §5.5).
 const menuLoading = computed(() => isStaffScreen.value && memberships.value === null)
 watch(() => route.fullPath, () => menu.value?.close())
+
+// --- Tablet and desktop (from 48em, D34): the menu items become header links, no burger. ---------------------------
+// Below 48em the header above is untouched. Only the header switches: <main> and the page stay mounted on a rotation.
+const wide = useMediaQuery(TABLET_UP)
+// Inside a venue: venue chip, «Coda» and «Storico locale» on the left; Profilo, Impostazioni and Esci on the right,
+// icon only below 62em (CSS). Elsewhere (customer, or staff outside a venue): wordmark and text links (F39-6).
+const staffNav = computed(() => !!staffVenueId.value || menuLoading.value)
+// «Coda N» only on the queue page, where the queue view already knows N (F39-4: no second polling).
+// Right-hand links: the menu items without «Storico locale», which sits on the left next to «Coda».
+const sideItems = computed(() => menuItems.value.filter((i) => i.name !== 'staff-history'))
+const queueBadge = computed(() => (route.name === 'staff-queue' ? queueCount.value : null))
+// Back arrow (F39-5): only where the phone has it for the customer and the header has no link to that page
+// (history → Profilo, Elimina account → Impostazioni, a request opened from the history); never on staff pages.
+const showBackWide = computed(() => requestFromHistory.value || route.name === 'history' || route.name === 'delete-account')
+// Column of the page (route `meta.width`, 50 §1): `col` 32rem by default.
+const mainClass = computed(() => `app-main app-main-${route.meta.width ?? 'col'}`)
 </script>
 
 <template>
-  <div class="container narrow py-3">
-    <AppHeader centered>
+  <div class="container narrow app-shell">
+    <AppHeader v-if="wide" wide>
+      <AppIconButton v-if="showBackWide" icon="arrow-left" label="Indietro" @click="goBack" />
+      <VenueSwitcher v-if="switcherVenues" :venues="switcherVenues" :current-id="staffVenueId!" :route-name="route.name === 'staff-history' ? 'staff-history' : 'staff-queue'" />
+      <span v-else-if="menuLoading" class="venue-chip-skeleton app-skeleton-line" aria-hidden="true" />
+      <span v-else class="wordmark">Stampy</span>
+      <nav class="app-nav" :class="{ 'app-nav-staff': staffNav }" aria-label="Principale">
+        <template v-if="staffVenueId">
+          <RouterLink class="app-nav-item" :to="{ name: 'staff-queue', params: { venueId: staffVenueId } }">
+            <AppIcon name="bell" :size="22" />
+            <span>Coda</span>
+            <template v-if="queueBadge !== null">
+              <span class="app-nav-badge" aria-hidden="true">{{ queueBadge }}</span>
+              <span class="visually-hidden">, {{ queueBadge === 1 ? '1 richiesta in coda' : `${queueBadge} richieste in coda` }}</span>
+            </template>
+          </RouterLink>
+          <RouterLink class="app-nav-item" :to="{ name: 'staff-history', params: { venueId: staffVenueId } }">
+            <AppIcon name="clock-counter-clockwise" :size="22" />
+            <span>Storico locale</span>
+          </RouterLink>
+        </template>
+        <span v-else-if="menuLoading" class="app-nav-skeleton app-skeleton-line" aria-hidden="true" />
+        <span class="app-nav-grow" />
+        <RouterLink v-for="item in sideItems" :key="item.name" class="app-nav-item app-nav-side" :to="item.to">
+          <AppIcon v-if="item.icon" :name="item.icon" :size="22" />
+          <span class="app-nav-label">{{ item.label }}</span>
+        </RouterLink>
+        <span class="app-nav-sep" aria-hidden="true" />
+        <button type="button" class="app-nav-item app-nav-side app-nav-quiet" @click="signOut">
+          <AppIcon name="sign-out" :size="22" />
+          <span class="app-nav-label">Esci</span>
+        </button>
+      </nav>
+    </AppHeader>
+    <AppHeader v-else centered>
       <template #start>
         <AppIconButton v-if="showBack" icon="arrow-left" label="Indietro" @click="goBack" />
       </template>
@@ -129,7 +181,7 @@ watch(() => route.fullPath, () => menu.value?.close())
       <AppMenu ref="menu" :items="menuItems" :loading="menuLoading" @signout="signOut" />
     </AppHeader>
 
-    <main id="main" tabindex="-1">
+    <main id="main" tabindex="-1" :class="mainClass">
       <AppAlert v-if="error" type="error">{{ error }}</AppAlert>
       <RouterView :key="route.path" />
     </main>

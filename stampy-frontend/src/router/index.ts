@@ -4,6 +4,15 @@ import { setUnauthorizedHandler } from '@/api/client'
 import { useAuth } from '@/composables/useAuth'
 import { destinationAfterLogin, safeNext } from '@/utils/redirect'
 
+declare module 'vue-router' {
+  interface RouteMeta {
+    // Column of the page from 48em (50-responsive-spec §1, read by AppLayout): `col` 32rem (default: customer pages,
+    // forms), `list` 720 px (history, D39 a), `venues` 560 px (venue list), `wide` up to 1100 px of content (staff queue,
+    // D35: set by F13-2 together with the two-column queue). Below 48em every page keeps the phone column.
+    width?: 'col' | 'list' | 'venues' | 'wide'
+  }
+}
+
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
@@ -57,6 +66,7 @@ const router = createRouter({
           path: 'history',
           name: 'history',
           component: () => import('@/views/CustomerHistoryView.vue'),
+          meta: { width: 'list' },
         },
         {
           path: 'account/delete',
@@ -72,6 +82,7 @@ const router = createRouter({
           path: 'staff',
           name: 'staff-venues',
           component: () => import('@/views/StaffVenuesView.vue'),
+          meta: { width: 'venues' },
         },
         {
           path: 'staff/:venueId',
@@ -84,6 +95,7 @@ const router = createRouter({
           name: 'staff-history',
           component: () => import('@/views/StaffHistoryView.vue'),
           props: true,
+          meta: { width: 'list' },
         },
       ],
     },
