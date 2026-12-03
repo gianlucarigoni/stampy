@@ -42,6 +42,7 @@ export interface MemberVenue {
   name: string
   slug: string
   role: 'owner' | 'staff'
+  memberCount: number // B50: current members of the venue (owner and staff), never who they are
 }
 
 export interface QueueItem {
@@ -167,6 +168,7 @@ export interface HistoryPage {
 export interface HistoryFilters {
   status?: RequestStatus
   reward?: true // B49: only requests with a reward (only `true` exists; with a status other than approved → 0 rows)
+  handledByMe?: true // B50, staff route only: approved/rejected requests resolved by the logged-in user (only `true` exists)
   minStamps?: number
   maxStamps?: number
   from?: string // ISO instant or YYYY-MM-DD

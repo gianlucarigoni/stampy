@@ -10,6 +10,7 @@ import AppField from '@/components/ui/AppField.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import AppSelect from '@/components/ui/AppSelect.vue'
 import AppStatusChip from '@/components/ui/AppStatusChip.vue'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 
 // One history screen for staff (a venue's requests) and customers (their own, all venues): the page that mounts it
 // only says where the rows come from. A 403 is reported, not rendered here (F12, D21, D22, D39).
@@ -22,6 +23,12 @@ const props = defineProps<{
   /** Where the "no requests yet" state leads. */
   homeTo: RouteLocationRaw
   homeLabel: string
+  /**
+   * Staff only (F25): whether the «Gestita da me» switch is offered — the user is `staff` (not owner) of a venue with more
+   * than one member (B50 `memberCount`). `undefined` while not known yet: a `handledByMe` in the URL is kept meanwhile;
+   * `false` drops it from the URL.
+   */
+  handledByMeAllowed?: boolean
 }>()
 const emit = defineEmits<{ forbidden: [] }>()
 const route = useRoute()
@@ -42,8 +49,9 @@ const STATUS_FILTER_TEXT: Record<Outcome, string> = {
   pending: 'In attesa',
 }
 
-type Filters = { status: string; venueId: string; minStamps: string; maxStamps: string; from: string; to: string }
-const EMPTY: Filters = { status: '', venueId: '', minStamps: '', maxStamps: '', from: '', to: '' }
+// `handledByMe` is '' or 'true' (B50 accepts only `true`), like the other fields a string so the form and URL stay uniform.
+type Filters = { status: string; handledByMe: string; venueId: string; minStamps: string; maxStamps: string; from: string; to: string }
+const EMPTY: Filters = { status: '', handledByMe: '', venueId: '', minStamps: '', maxStamps: '', from: '', to: '' }
 const KEYS = Object.keys(EMPTY) as (keyof Filters)[]
 // Only approved requests have stamps (the others sum to NULL: `minStamps` would match nothing). The Timbri filter exists
 // only for these outcomes ("Premio" is a subset of the approved ones).
@@ -100,6 +108,7 @@ function parseQuery(q: LocationQuery): Filters {
   // menu could not show it, so it is dropped (B49 would answer 0 rows anyway).
   if (one('reward') === 'true' && f.status === 'approved') f.status = 'reward'
   if (props.fetchVenues && UUID.test(one('venueId'))) f.venueId = one('venueId') // the staff route has no venue filter
+  if (props.audience === 'staff' && props.handledByMeAllowed !== false && one('handledByMe') === 'true') f.handledByMe = 'true'
   for (const k of ['minStamps', 'maxStamps'] as const) if (whole(one(k)) !== null) f[k] = String(whole(one(k)))
   for (const k of ['from', 'to'] as const) if (isDay(one(k))) f[k] = one(k)
   return normalize(f) // e.g. a reload of ?status=expired&minStamps=2: the stamps part is dropped before any request
@@ -161,6 +170,7 @@ const toApi = (raw: Filters): HistoryFilters => {
   return {
     status: reward ? 'approved' : ((f.status || undefined) as RequestStatus | undefined),
     reward: reward ? true : undefined,
+    handledByMe: f.handledByMe === 'true' ? true : undefined,
     venueId: f.venueId || undefined,
     minStamps: f.minStamps === '' ? undefined : Number(f.minStamps),
     maxStamps: f.maxStamps === '' ? undefined : Number(f.maxStamps),
@@ -296,6 +306,18 @@ watch(
   },
 )
 
+// The switch turns out not to be offered (owner, single member): a `handledByMe` left in the URL would filter invisibly.
+watch(
+  () => props.handledByMeAllowed,
+  (allowed) => {
+    if (allowed === false && route.name === ownRoute && route.query.handledByMe !== undefined) {
+      const { handledByMe: _dropped, ...rest } = route.query
+      void router.replace({ query: rest })
+    }
+  },
+  { immediate: true },
+)
+
 onMounted(async () => {
   if (!props.fetchVenues) return
   try {
@@ -323,6 +345,7 @@ const chips = computed(() => {
   const a = applied.value
   const out: { id: string; label: string; clear: (keyof Filters)[]; prize?: boolean }[] = []
   if (a.status) out.push({ id: 'status', label: `Esito: ${STATUS_FILTER_TEXT[a.status as Outcome]}`, clear: ['status'], prize: a.status === 'reward' })
+  if (a.handledByMe) out.push({ id: 'handledByMe', label: HANDLED_BY_ME_TEXT, clear: ['handledByMe'] })
   if (a.venueId) {
     out.push({ id: 'venueId', label: `Locale: ${venues.value.find((v) => v.venueId === a.venueId)?.venueName ?? 'scelto'}`, clear: ['venueId'] })
   }
@@ -436,6 +459,22 @@ function applyPreset(p: { from: string; to: string; active: boolean }) {
   form.to = p.active ? '' : p.to
 }
 
+const HANDLED_BY_ME_TEXT = 'Gestita da me' // text to be confirmed (F25)
+// The switch writes the string field of the form ('true' / ''), so URL, chips and "Azzera" treat it like any other filter.
+const handledByMe = computed({
+  get: () => form.handledByMe === 'true',
+  set: (on: boolean) => (form.handledByMe = on ? 'true' : ''),
+})
+const showHandledByMe = computed(() => props.audience === 'staff' && props.handledByMeAllowed === true)
+
+const emptyFilteredText = computed(() =>
+  applied.value.handledByMe
+    ? 'Nessuna richiesta gestita da te con questi filtri.'
+    : applied.value.status === 'reward'
+      ? 'Nessuna richiesta con premio per questi filtri.'
+      : 'Nessun risultato con questi filtri.',
+)
+
 const countText = computed(() => (total.value === 1 ? '1 richiesta' : `${total.value} richieste`))
 const showVenueFilter = computed(() => props.audience === 'customer' && venues.value.length > 1)
 </script>
@@ -472,6 +511,7 @@ const showVenueFilter = computed(() => props.audience === 'customer' && venues.v
   <form v-show="open" id="h-panel" class="card card-body hist-panel" novalidate @submit.prevent>
     <AppSelect v-model="form.status" id="h-status" label="Esito" :options="statusOptions" />
     <AppSelect v-if="showVenueFilter" v-model="form.venueId" id="h-venue" label="Locale" :options="venueOptions" />
+    <AppSwitch v-if="showHandledByMe" v-model="handledByMe" id="h-mine" :label="HANDLED_BY_ME_TEXT" />
     <fieldset v-if="statusHasStamps(form.status)">
       <legend class="form-label">Timbri</legend>
       <div class="hist-pair">
@@ -486,8 +526,8 @@ const showVenueFilter = computed(() => props.audience === 'customer' && venues.v
     <fieldset>
       <legend class="form-label">Periodo</legend>
       <div class="hist-pair">
-        <AppField v-model="form.from" id="h-from" label="Dal" no-reserve type="date" :max="today" :invalid="errors.from" aria-describedby="h-period-msg" />
-        <AppField v-model="form.to" id="h-to" label="Al" no-reserve type="date" :min="form.from || undefined" :max="today" :invalid="errors.to" aria-describedby="h-period-msg" />
+        <AppField v-model="form.from" id="h-from" label="Dal" no-reserve type="date" :max="today" :invalid="errors.from" :aria-describedby="errors.period ? 'h-period-msg' : undefined" />
+        <AppField v-model="form.to" id="h-to" label="Al" no-reserve type="date" :min="form.from || undefined" :max="today" :invalid="errors.to" :aria-describedby="errors.period ? 'h-period-msg' : undefined" />
       </div>
       <div v-if="errors.period" id="h-period-msg" class="app-field-msg is-error">
         <AppIcon name="warning-circle-fill" :size="18" />
@@ -536,7 +576,7 @@ const showVenueFilter = computed(() => props.audience === 'customer' && venues.v
 
     <template v-else-if="items.length === 0">
       <AppEmptyState v-if="chips.length > 0" icon="funnel" title="Nessun risultato" :heading-level="2">
-        {{ applied.status === 'reward' ? 'Nessuna richiesta con premio per questi filtri.' : 'Nessun risultato con questi filtri.' }}
+        {{ emptyFilteredText }}
         <template #actions><AppButton variant="secondary" @click="reset">Azzera filtri</AppButton></template>
       </AppEmptyState>
       <AppEmptyState v-else icon="clock-counter-clockwise" :title="audience === 'customer' ? 'Non hai ancora richieste' : 'Nessuna richiesta'" :heading-level="2">
