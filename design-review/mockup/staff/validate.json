@@ -37,7 +37,7 @@
  },
  {
   "id": "Q01-light",
-  "name": "Q01 · Coda richieste · default (3 richieste) · chiaro",
+  "name": "Q01 · Coda richieste · default (3 richieste, più nuova in alto) · chiaro",
   "fail": [],
   "contrasts": 35,
   "minContrast": 5.56,
@@ -46,7 +46,7 @@
  },
  {
   "id": "Q01-dark",
-  "name": "Q01 · Coda richieste · default (3 richieste) · scuro",
+  "name": "Q01 · Coda richieste · default (3 richieste, più nuova in alto) · scuro",
   "fail": [],
   "contrasts": 35,
   "minContrast": 5.71,
@@ -73,7 +73,7 @@
  },
  {
   "id": "Q03-light",
-  "name": "Q03 · Coda richieste · richiesta nuova (chip e «↓ 1 nuova») · chiaro",
+  "name": "Q03 · Coda richieste · tavola: richiesta nuova («↑ 1 nuova», chip e alone) · chiaro",
   "fail": [],
   "contrasts": 18,
   "minContrast": 5.56,
@@ -82,7 +82,7 @@
  },
  {
   "id": "Q03-dark",
-  "name": "Q03 · Coda richieste · richiesta nuova (chip e «↓ 1 nuova») · scuro",
+  "name": "Q03 · Coda richieste · tavola: richiesta nuova («↑ 1 nuova», chip e alone) · scuro",
   "fail": [],
   "contrasts": 18,
   "minContrast": 5.71,
@@ -91,7 +91,7 @@
  },
  {
   "id": "Q04-light",
-  "name": "Q04 · Coda richieste · esito in loco con Annulla (4 s) · chiaro",
+  "name": "Q04 · Coda richieste · invio ritardato con Annulla (4 s) · chiaro",
   "fail": [],
   "contrasts": 27,
   "minContrast": 5.56,
@@ -100,7 +100,7 @@
  },
  {
   "id": "Q04-dark",
-  "name": "Q04 · Coda richieste · esito in loco con Annulla (4 s) · scuro",
+  "name": "Q04 · Coda richieste · invio ritardato con Annulla (4 s) · scuro",
   "fail": [],
   "contrasts": 27,
   "minContrast": 5.71,
@@ -109,7 +109,7 @@
  },
  {
   "id": "Q05-light",
-  "name": "Q05 · Coda richieste · tavola: esiti (premio, rifiutata, riga quieta) · chiaro",
+  "name": "Q05 · Coda richieste · tavola: esiti (premio, card piena, rifiutata, invio) · chiaro",
   "fail": [],
   "contrasts": 22,
   "minContrast": 6.14,
@@ -118,7 +118,7 @@
  },
  {
   "id": "Q05-dark",
-  "name": "Q05 · Coda richieste · tavola: esiti (premio, rifiutata, riga quieta) · scuro",
+  "name": "Q05 · Coda richieste · tavola: esiti (premio, card piena, rifiutata, invio) · scuro",
   "fail": [],
   "contrasts": 22,
   "minContrast": 6.14,
@@ -127,7 +127,7 @@
  },
  {
   "id": "Q06-light",
-  "name": "Q06 · Coda richieste · tavola: quantità non valida / alta · chiaro",
+  "name": "Q06 · Coda richieste · tavola: quantità non valida / alta / minimo · chiaro",
   "fail": [],
   "contrasts": 19,
   "minContrast": 5.56,
@@ -136,7 +136,7 @@
  },
  {
   "id": "Q06-dark",
-  "name": "Q06 · Coda richieste · tavola: quantità non valida / alta · scuro",
+  "name": "Q06 · Coda richieste · tavola: quantità non valida / alta / minimo · scuro",
   "fail": [],
   "contrasts": 19,
   "minContrast": 5.71,
@@ -145,7 +145,7 @@
  },
  {
   "id": "Q07-light",
-  "name": "Q07 · Coda richieste · tavola: Scaduta / Già gestita (la card resta) · chiaro",
+  "name": "Q07 · Coda richieste · Scaduta / Già gestita (alert piccolo, F29) · chiaro",
   "fail": [],
   "contrasts": 24,
   "minContrast": 5.56,
@@ -154,7 +154,7 @@
  },
  {
   "id": "Q07-dark",
-  "name": "Q07 · Coda richieste · tavola: Scaduta / Già gestita (la card resta) · scuro",
+  "name": "Q07 · Coda richieste · Scaduta / Già gestita (alert piccolo, F29) · scuro",
   "fail": [],
   "contrasts": 24,
   "minContrast": 5.71,
@@ -163,7 +163,7 @@
  },
  {
   "id": "Q08-light",
-  "name": "Q08 · Coda richieste · errori: connessione e richiesta non più valida · chiaro",
+  "name": "Q08 · Coda richieste · errori: connessione e esito non confermato · chiaro",
   "fail": [],
   "contrasts": 28,
   "minContrast": 5.56,
@@ -172,7 +172,7 @@
  },
  {
   "id": "Q08-dark",
-  "name": "Q08 · Coda richieste · errori: connessione e richiesta non più valida · scuro",
+  "name": "Q08 · Coda richieste · errori: connessione e esito non confermato · scuro",
   "fail": [],
   "contrasts": 28,
   "minContrast": 5.71,
