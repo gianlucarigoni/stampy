@@ -2,7 +2,6 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '@/api/client'
-import { getMyVenues, type MemberVenue } from '@/api/endpoints'
 import AppHeader from '@/components/AppHeader.vue'
 import SignOutDialog from '@/components/SignOutDialog.vue'
 import VenueSwitcher from '@/components/VenueSwitcher.vue'
@@ -12,6 +11,7 @@ import AppIcon from '@/components/ui/AppIcon.vue'
 import AppMenu, { type MenuItem } from '@/components/ui/AppMenu.vue'
 import { useAuth } from '@/composables/useAuth'
 import { TABLET_UP, useMediaQuery } from '@/composables/useMediaQuery'
+import { loadMemberships, memberships } from '@/composables/useMemberships'
 import { queueCount } from '@/composables/useQueueCount'
 import { requestOrigin } from '@/utils/requestOrigin'
 
@@ -24,20 +24,10 @@ const confirmingSignOut = ref(false)
 const signingOut = ref(false)
 const menu = ref<InstanceType<typeof AppMenu> | null>(null)
 
-// Memberships, asked once and only on staff screens (customers never need them).
-// The backend still checks the role on every request: this only decides which links to show.
-const memberships = ref<MemberVenue[] | null>(null)
-async function loadMemberships() {
-  if (memberships.value !== null) return
-  try {
-    memberships.value = (await getMyVenues()).venues
-  } catch {
-    memberships.value = [] // no staff links; "Esci" still works
-  }
-}
-
+// Memberships, asked only on staff screens (customers never need them) and shared with the staff history (C34).
+// On a failure they are `[]`: no staff links; "Esci" still works.
 const isStaffScreen = computed(() => route.name === 'staff-queue' || route.name === 'staff-history')
-watch(isStaffScreen, (on) => on && loadMemberships(), { immediate: true })
+watch(isStaffScreen, (on) => on && void loadMemberships(), { immediate: true })
 
 // Owner and staff may both see the queue and the history of their venue.
 const staffVenueId = computed(() => {
