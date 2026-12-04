@@ -7,6 +7,7 @@ import authEventsSrv from "../../src/api/auth/auth-events/auth-events.service";
  * Fixture per i test `api/`: utenti, sessioni, locali e promozioni creati direttamente nel DB
  * di sviluppo. Ogni file crea un `Fixtures` con un prefisso e chiama `cleanup()` in afterAll:
  * elimina SOLO ciò che ha creato lui (email `<prefisso>-<run>-<tag>@test.it`, slug `<prefisso>-<run>-<tag>`).
+ * Gli utenti creati con `newUser` si cercano anche per id: quelli anonimizzati hanno email NULL.
  */
 export const RUN = Date.now().toString(36);
 
@@ -20,6 +21,7 @@ export type SessionOpts = {
 
 export function makeFixtures(prefix: string) {
   const emails: string[] = [];
+  const userIds: string[] = [];
   const venueIds: string[] = [];
   const promotionIds: string[] = [];
 
@@ -36,7 +38,9 @@ export function makeFixtures(prefix: string) {
       `INSERT INTO users (email, display_name, anonymized_at) VALUES ($1, $2, $3) RETURNING id`,
       [e, name, o.anonymized ? new Date() : null],
     );
-    return { id: r.rows[0].id as string, email: e };
+    const id: string = r.rows[0].id;
+    userIds.push(id);
+    return { id, email: e };
   }
 
   async function newSession(userId: string, o: SessionOpts = {}) {
@@ -127,7 +131,9 @@ export function makeFixtures(prefix: string) {
       await pool.query(`DELETE FROM cards WHERE venue_id = ANY($1)`, [venueIds]);
       await pool.query(`DELETE FROM venue_members WHERE venue_id = ANY($1)`, [venueIds]);
     }
-    const ids = (await pool.query(`SELECT id FROM users WHERE email = ANY($1)`, [emails])).rows.map((r) => r.id);
+    // per email (utenti creati dalle API) + per id (creati con newUser, anche se anonimizzati)
+    const byEmail = (await pool.query(`SELECT id FROM users WHERE email = ANY($1)`, [emails])).rows.map((r) => r.id as string);
+    const ids = [...new Set([...userIds, ...byEmail])];
     if (ids.length) {
       await pool.query(`DELETE FROM stamp_events WHERE operator_id = ANY($1)`, [ids]);
       await pool.query(`DELETE FROM venue_members WHERE user_id = ANY($1)`, [ids]);
