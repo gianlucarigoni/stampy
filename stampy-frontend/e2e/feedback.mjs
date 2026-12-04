@@ -65,6 +65,40 @@ try {
   section('Staff: expired / handled card is a small amber alert, the watched card does not move (F29)')
   await queueAnchorScenario(browser, { width: 390, height: 800, scheme: 'light' })
 
+  section('Staff on tablet/desktop (F13-2): the outcome in the row and in the detail, «Chiudi <codice>» on both (F45)')
+  {
+    const wReq = [await openRequest(fx.venueId, newUser('w-plain')), await openRequest(fx.venueId, newUser('w-rej'))]
+    const wq = (await (await fetch(`${APP}/api/venues/${fx.venueId}/requests`, { headers: { Cookie: `sid=${fx.staff.token}` } })).json()).requests
+    const [okCode, rejCode] = wReq.map((id) => wq.find((q) => q.requestId === id).publicCode)
+    const ctx = await browser.newContext({ viewport: { width: 1024, height: 768 } })
+    await ctx.addCookies([{ name: 'sid', value: fx.staff.token, url: APP }])
+    const w = await ctx.newPage()
+    await w.goto(`${APP}/staff/${fx.venueId}`)
+    const row = (code) => w.locator('.queue-row', { hasText: code })
+    const detail = w.locator('#queue-detail')
+    await row(okCode).waitFor()
+    await w.waitForTimeout(500)
+    await row(okCode).locator('button').click()
+    await detail.getByRole('spinbutton').fill('2')
+    await detail.getByRole('button', { name: /^Conferma/ }).click()
+    check('wide: during the undo window the row is quiet "Confermo 2 prodotti"', /Confermo 2 prodotti/.test(await row(okCode).innerText()))
+    await detail.getByText(/^Confermata/).waitFor({ timeout: 8000 })
+    check('wide: "Confermata" in the detail and in the row, +2 timbri', (await detail.locator('.alert-success').isVisible()) && (await row(okCode).locator('.alert-success').count()) === 1 && /\+2 timbri/.test(await row(okCode).innerText()))
+    check('wide: F45: both "Chiudi" say the code', (await w.getByRole('button', { name: `Chiudi ${okCode}` }).count()) === 2 && (await w.getByRole('button', { name: 'Chiudi avviso' }).count()) === 0)
+    check('wide: the outcome is announced once (detail only)', (await row(okCode).locator('[role="status"]').count()) === 0 && (await detail.locator('.alert-success[role="status"]').count()) === 1)
+    await row(rejCode).locator('button').click()
+    await detail.getByRole('button', { name: /^Rifiuta/ }).click()
+    await detail.getByText(/^Rifiutata/).waitFor({ timeout: 8000 })
+    check('wide: "Rifiutata" in the detail and in the row, "nessun timbro"', (await detail.locator('.alert-warning').isVisible()) && /nessun timbro/.test(await row(rejCode).innerText()))
+    check('wide: F45: "Chiudi <code>" on "Rifiutata"', (await row(rejCode).getByRole('button', { name: `Chiudi ${rejCode}` }).count()) === 1)
+    check('wide: the outcome of a request not selected any more is announced by its row', (await row(okCode).locator('[role="status"]').count()) === 1)
+    await row(rejCode).getByRole('button', { name: `Chiudi ${rejCode}` }).click()
+    check('wide: «Chiudi» in the row of the selected request → nothing selected (F39-3)', await detail.getByText('Nessuna richiesta selezionata').isVisible())
+    check('wide: no horizontal overflow at 1024', !(await overflow(w)))
+    await ctx.close()
+  }
+  await queueAnchorScenario(browser, { width: 1440, height: 900, scheme: 'dark' })
+
   // The customer part uses its own customers and drives the staff through the API.
   const staffCall = (requestId, action, body) =>
     fetch(`${APP}/api/venues/${fx.venueId}/requests/${requestId}/${action}`, {

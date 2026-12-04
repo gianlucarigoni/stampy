@@ -1028,3 +1028,11 @@
     background: var(--app-surface-2);
   }
 }
+
+// Staff queue (F13-2): from 48em the page's `scroll-padding-top` counts the sticky queue bar too, whose height the view
+// writes in `--queue-bar-h` (WCAG 2.4.11: a focused row or field never ends up under the header + bar).
+@media (min-width: $bp-tablet) {
+  html:has(.queue-bar) {
+    scroll-padding-top: calc(var(--app-sticky-top) + var(--queue-bar-h, 0px) + 1rem);
+  }
+}

@@ -2,7 +2,7 @@
 // re-render, and Confirm must send exactly that quantity. Before the fix the field snapped
 // back to 1 at the next poll (the value lived only in `@change`).
 //   npm run dev   (repo root), then from stampy-frontend/:   node e2e/staff-input.mjs
-import { check, cleanup, createFixtures, eventsOf, finish, openBrowser, openRequest, pageFor, section, cardCount, APP } from './lib.mjs'
+import { check, cleanup, createFixtures, eventsOf, finish, newUser, openBrowser, openRequest, pageFor, section, cardCount, APP } from './lib.mjs'
 
 let browser
 try {
@@ -75,6 +75,38 @@ try {
   await page.getByText(/^Confermata/).first().waitFor({ timeout: 8000 })
   check('DB: 1 stamp event of quantity 3', (await eventsOf(requestId)) === 'stamp:3', await eventsOf(requestId))
   check('DB: card at 3 stamps', cardCount(customer.id, fx.venueId) === 3)
+
+  // Tablet/desktop (F13-2): the stepper and the buttons live in the detail, bigger; the same rules hold there.
+  for (const [width, height] of [[1024, 768], [1440, 900]]) {
+    section(`Detail of the selected request at ${width} px (F13-2)`)
+    const other = newUser(`wide${width}`)
+    const reqW = await openRequest(fx.venueId, other)
+    const ctx = await browser.newContext({ viewport: { width, height } })
+    await ctx.addCookies([{ name: 'sid', value: fx.staff.token, url: APP }])
+    const w = await ctx.newPage()
+    await w.goto(`${APP}/staff/${fx.venueId}`)
+    const detail = w.locator('#queue-detail')
+    const field = detail.getByRole('spinbutton')
+    await field.waitFor()
+    await w.waitForTimeout(500)
+    await field.click(); await field.press('Control+A'); await field.pressSequentially('3')
+    await w.waitForTimeout(3500)
+    check(`${width}: typed 3 survives a poll in the detail`, (await field.inputValue()) === '3')
+    const conf = detail.getByRole('button', { name: /^Conferma/ }), rej = detail.getByRole('button', { name: /^Rifiuta/ })
+    await field.blur()
+    const y0 = [await top(conf), await top(rej)]
+    await field.press('Control+A'); await field.pressSequentially('60')
+    await conf.click()
+    check(`${width}: bad quantity: the field gets the focus and "Massimo 50." appears below the buttons`, (await field.evaluate((el) => el === document.activeElement)) && (await top(detail.locator('.queue-msg'))) > (await top(rej)))
+    check(`${width}: the message does not move Conferma / Rifiuta`, Math.abs((await top(conf)) - y0[0]) <= 1 && Math.abs((await top(rej)) - y0[1]) <= 1, `${y0} -> ${await top(conf)}/${await top(rej)}`)
+    await field.press('Control+A'); await field.pressSequentially('2')
+    const sentBody = w.waitForRequest((r) => r.url().includes(`/requests/${reqW}/confirm`) && r.method() === 'POST')
+    await conf.click()
+    check(`${width}: request body is {stamps: 2}`, (await sentBody).postData() === '{"stamps":2}', (await sentBody).postData() ?? '')
+    await detail.getByText(/^Confermata/).waitFor({ timeout: 8000 })
+    check(`${width}: DB: 1 stamp event of quantity 2`, (await eventsOf(reqW)) === 'stamp:2', await eventsOf(reqW))
+    await ctx.close()
+  }
 } catch (e) {
   console.error('✘ unexpected error:', e.message)
   try { cleanup() } catch {}

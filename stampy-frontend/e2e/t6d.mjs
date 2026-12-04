@@ -90,7 +90,9 @@ try {
   check('DB card at 1', cardCount(c1.id, V) === 1)
   await staff.waitForTimeout(9000)
   check('outcome row does NOT disappear by itself', (await art(code1).count()) === 1)
-  await a.getByRole('button', { name: 'Chiudi avviso' }).click()
+  // F45: every «Chiudi» of the queue carries the code, the outcomes too (no generic «Chiudi avviso»).
+  check('F45: "Chiudi <code>" on the "Confermata" alert', (await a.getByRole('button', { name: `Chiudi ${code1}` }).count()) === 1 && (await staff.getByRole('button', { name: 'Chiudi avviso' }).count()) === 0)
+  await a.getByRole('button', { name: `Chiudi ${code1}` }).click()
   check('"Chiudi" removes it', (await art(code1).count()) === 0)
 
   section('6. Full card: chip "Premio" + "Consegna: premio", then the reward in the outcome')
@@ -135,6 +137,7 @@ try {
   await art(code6).getByText(/^Rifiutata/).waitFor({ timeout: 8000 })
   check('rejected outcome "nessun timbro", amber alert', (await art(code6).locator('.alert-warning').count()) === 1 && /nessun timbro/.test(await art(code6).innerText()))
   check('balance unchanged (card 0)', cardCount(c6.id, V) === 0)
+  check('F45: "Chiudi <code>" on the "Rifiutata" alert', (await art(code6).getByRole('button', { name: `Chiudi ${code6}` }).count()) === 1)
 
   section('9. Double-click confirm')
   const r7 = await openRequest(V, c7); const code7 = await codeOf(r7)
@@ -168,6 +171,10 @@ try {
 
   section('10b. The watched card does not move (F29): 360 and 390 px, light and dark')
   for (const width of [360, 390]) for (const scheme of ['light', 'dark']) await queueAnchorScenario(browser, { width, scheme })
+  section('10c. Tablet and desktop (F13-2): the watched row and the detail do not move, selection rules F39-1/2/3')
+  for (const [width, scheme, touch] of [[768, 'light'], [1024, 'light'], [1024, 'dark'], [1180, 'light', true], [1440, 'light'], [1440, 'dark']]) {
+    await queueAnchorScenario(browser, { width, scheme, touch })
+  }
 
   section('11. Authorization (same page for a foreign and a missing venue)')
   const br = sql(`SELECT branding FROM venues WHERE branding <> '{}'::jsonb LIMIT 1`)
@@ -250,6 +257,52 @@ try {
     await p.screenshot({ path: `${SHOTS}/queue-${width}-${scheme}.png`, fullPage: true })
     await ctx.close()
   }
+  section('14b. Tablet and desktop (F13-2, D35 A): list + detail, sizes of the detail, actions column (F39-7)')
+  const more = [await openRequest(V, c2), await openRequest(V, c3)]
+  const moreCodes = [await codeOf(more[0]), await codeOf(more[1])]
+  for (const [width, height, touch] of [[768, 1024], [1024, 768], [1180, 820, true], [1440, 900]]) for (const scheme of ['light', 'dark']) {
+    const tag = `${width}/${scheme}${touch ? '/touch' : ''}`
+    const ctx = await browser.newContext({ viewport: { width, height }, colorScheme: scheme, hasTouch: !!touch })
+    await ctx.addCookies([{ name: 'sid', value: fx.staff.token, url: APP }])
+    const p = await ctx.newPage()
+    const bad = []; p.on('response', (r) => { if (r.status() >= 400 && r.status() !== 401 && r.status() !== 409) bad.push(r.status() + ' ' + r.url()) })
+    await p.goto(`${APP}/staff/${V}`)
+    await p.locator('.queue-row').nth(2).waitFor()
+    await p.waitForTimeout(500)
+    if (touch) check(`${tag}: pointer: coarse emulated`, await p.evaluate(() => matchMedia('(pointer: coarse)').matches))
+    check(`${tag}: no horizontal scroll`, !(await overflow(p)))
+    check(`${tag}: no 4xx/5xx in network`, bad.length === 0, bad.join(' | '))
+    const listW = (await p.locator('.queue-rows').boundingBox()).width
+    const wantList = width >= 992 ? 360 : 264
+    check(`${tag}: list column ${wantList} (${listW})`, Math.abs(listW - wantList) <= 1)
+    const first = p.locator('.queue-row').first()
+    check(`${tag}: the first row (newest) is selected`, (await first.locator('button[aria-current="true"]').count()) === 1 && (await first.innerText()).includes(moreCodes[1]))
+    const det = p.locator('#queue-detail .queue-card:visible')
+    check(`${tag}: one card in the detail, the selected one`, (await det.count()) === 1 && (await det.innerText()).includes(moreCodes[1].slice(0, 4)))
+    const code = await det.locator('.queue-code').boundingBox()
+    const codeSize = await det.locator('.queue-code').evaluate((e) => parseFloat(getComputedStyle(e).fontSize))
+    check(`${tag}: code 36 on one line (${codeSize} px, ${code.height.toFixed(0)} px tall)`, codeSize === 36 && code.height < 36 * 1.6)
+    const conf = await det.getByRole('button', { name: /^Conferma/ }).boundingBox()
+    const rej = await det.getByRole('button', { name: /^Rifiuta/ }).boundingBox()
+    const minus = await det.getByRole('button', { name: /in meno/ }).boundingBox()
+    const field = await det.getByRole('spinbutton').boundingBox()
+    check(`${tag}: Conferma 64, Rifiuta 48, 16 between (${conf.height}, ${rej.height}, ${(rej.y - conf.y - conf.height).toFixed(1)})`, Math.abs(conf.height - 64) <= 1 && Math.abs(rej.height - 48) <= 1 && Math.abs(rej.y - conf.y - conf.height - 16) <= 1)
+    check(`${tag}: stepper 56 (${minus.width}×${minus.height}, field ${field.height})`, Math.abs(minus.height - 56) <= 1 && Math.abs(minus.width - 56) <= 1 && Math.abs(field.height - 56) <= 1)
+    const detW = (await p.locator('#queue-detail').boundingBox()).width
+    const right = conf.x > code.x + code.width
+    check(`${tag}: F39-7: actions ${detW >= 600 ? 'on the right (280)' : 'below'} with a ${detW.toFixed(0)} px detail`, detW >= 600 ? right && Math.abs(conf.width - 280) <= 1 : !right && conf.y > field.y + field.height)
+    const badge = await p.locator('.app-nav-badge').innerText()
+    check(`${tag}: header "Coda ${badge}" = requests in the queue`, badge === String(await p.locator('.queue-row-btn').count()))
+    // Selecting another row: the detail follows, the quantity typed in the first is kept.
+    await det.getByRole('spinbutton').fill('4')
+    await p.locator('.queue-row', { hasText: moreCodes[0] }).locator('button').click()
+    check(`${tag}: tapping a row moves the selection and the detail`, (await p.locator('#queue-detail .queue-card:visible').innerText()).includes(moreCodes[0].slice(0, 4)))
+    await p.locator('.queue-row', { hasText: moreCodes[1] }).locator('button').click()
+    check(`${tag}: back on the first: its quantity (4) is still there`, (await p.locator('#queue-detail .queue-card:visible').getByRole('spinbutton').inputValue()) === '4')
+    await p.screenshot({ path: `${SHOTS}/queue-wide-${width}-${scheme}${touch ? '-touch' : ''}.png` })
+    await ctx.close()
+  }
+
   await staff.reload()
   await art(freshCode).waitFor()
   const cb = await confirmOf(freshCode).boundingBox()

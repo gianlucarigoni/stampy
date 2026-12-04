@@ -89,6 +89,7 @@ const router = createRouter({
           name: 'staff-queue',
           component: () => import('@/views/StaffQueueView.vue'),
           props: true,
+          meta: { width: 'wide' },
         },
         {
           path: 'staff/:venueId/history',
