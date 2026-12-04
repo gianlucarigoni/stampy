@@ -555,12 +555,21 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.25rem 0.5rem;
+  min-height: 2.75rem; // from 992 there is no toggle: «Azzera» (44) appearing does not push the bar and the list down
   margin-bottom: 0.5rem;
 }
 // Open = `surface-2` + 2 px border in the text color (not the orange fill: orange is the primary action, 21 §4.1).
 .hist-toggle[aria-expanded="true"] {
   background-color: var(--app-surface-2);
   border: 2px solid var(--app-text);
+}
+// «Azzera» is exactly 44 tall (the min-height of the row): its padding would make it 45 and move the bar a pixel.
+.hist-bar-row > .btn-link {
+  padding-block: 0;
+}
+// From 992 there is no toggle: «Azzera» opens the row, flush with the column like the title.
+.hist-bar-row > .btn-link:first-child {
+  padding-left: 0;
 }
 .hist-count {
   flex: 1 0 auto;
@@ -650,6 +659,49 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 0.75rem;
+}
+// F13-4: from 768 the panel (tablet) and the bar (from 992) are one grid of 6 tracks with the column gap of the pairs, so
+// every field edge lines up: row 1 = Esito · Locale / «Gestita da me» (F39-9: right beside Esito); row 2 = Timbri under
+// Esito (it depends on it) and Periodo always in tracks 3-6, so Timbri coming and going never moves the other fields.
+@media (min-width: $bp-tablet) {
+  .hist-panel {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 1rem;
+    align-items: start;
+    .hist-pair {
+      gap: 1rem;
+    }
+  }
+  .hist-f-status {
+    grid-area: 1 / 1 / 2 / 3;
+  }
+  .hist-f-side {
+    grid-area: 1 / 3 / 2 / 5;
+    align-self: end; // the switch sits on the line of the Esito field, not of its label
+  }
+  .hist-f-side.app-switch {
+    min-height: 3.25rem; // as tall as the field beside it, so their centres line up
+  }
+  .hist-f-stamps {
+    grid-area: 2 / 1 / 3 / 3;
+  }
+  .hist-f-period {
+    grid-area: 2 / 3 / 3 / 7;
+  }
+}
+// D43: with a precise pointer the filter fields of the desktop bar are 48 (the targets stay ≥ 44).
+@media (min-width: $bp-desktop) and (pointer: fine) {
+  .hist-panel {
+    .form-control,
+    .app-select-btn {
+      min-height: 3rem;
+      padding-block: 0.5rem; // the text fields get their height from the padding, not from min-height
+    }
+    .hist-f-side.app-switch {
+      min-height: 3rem;
+    }
+  }
 }
 
 // --- F20: custom select (AppSelect), period presets ------------------------------------------------------------------------
@@ -815,6 +867,7 @@
   color: var(--app-text-2);
 }
 .hist-list {
+  container: hist-list / inline-size;
   margin: 0 0 0.5rem;
   padding: 0;
   list-style: none;
@@ -887,7 +940,7 @@
 .hist-code {
   font: 700 0.875rem/1.2 "Unbounded", system-ui, sans-serif;
   letter-spacing: 0.02em;
-  overflow-wrap: anywhere;
+  white-space: nowrap; // the 11 characters of a card code never break (report F25: at 360 with a wide chip they did)
 }
 .hist-detail {
   font-size: 0.875rem;
@@ -902,6 +955,47 @@
 }
 .hist-row .app-chip {
   flex: none;
+}
+// A staff row whose list is narrower than 360 (a 360 px phone): code (11 characters, never broken) and the widest chip
+// («Non confermata») do not fit on one line, so the code takes the whole first line and the chip moves beside the detail.
+// From 390 the row is the usual one (report F25). In rem, so enlarged text moves it like zoom does.
+@container hist-list (max-width: 22.5rem) {
+  .hist-row:has(.hist-code) {
+    display: grid;
+    grid-template-columns: 2.75rem minmax(0, 1fr) auto;
+    grid-template-areas: "time code code" "time detail chip";
+    column-gap: 0.75rem;
+    row-gap: 0.25rem;
+    .hist-main {
+      display: contents;
+    }
+    .hist-time {
+      grid-area: time;
+    }
+    .hist-code {
+      grid-area: code;
+    }
+    .hist-detail {
+      grid-area: detail;
+    }
+    .app-chip {
+      grid-area: chip;
+      align-self: start;
+    }
+  }
+}
+// F40 (2): customer rows open the request; the chevron says so at every width. Staff rows have none (not clickable).
+.hist-chevron {
+  flex: none;
+  align-self: center;
+  margin-left: -0.25rem; // 8 from the chip: it belongs to the row, not a control of its own
+  color: var(--app-text-2);
+}
+// F39-8: a customer row (it has the stretched link) gets the hover of the row-links, only with a precise pointer.
+@media (hover: hover) and (pointer: fine) {
+  .hist-row:has(.hist-link):hover {
+    background: var(--app-surface-2);
+  }
 }
 .hist-skeleton {
   .hist-row {

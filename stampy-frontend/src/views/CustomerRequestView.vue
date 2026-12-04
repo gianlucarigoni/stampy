@@ -166,10 +166,10 @@ onMounted(load)
   <div v-else-if="closed && closed.status === 'approved'" class="page-stack request-done" aria-live="polite">
     <div class="request-side">
       <!-- The prize outlives its dialog: this trace stays after "Perfetto" (P-5, K-5). -->
-      <AppAlert v-if="redeemed > 0" type="prize" :title="`${redeemed > 1 ? `${redeemed} premi riscattati` : 'Premio riscattato'}${rewardName(closed) ? `: ${rewardName(closed)}` : ''}`">
+      <AppAlert v-if="redeemed > 0" type="prize" class="mb-0" :title="`${redeemed > 1 ? `${redeemed} premi riscattati` : 'Premio riscattato'}${rewardName(closed) ? `: ${rewardName(closed)}` : ''}`">
         Lo staff lo sa già: ti consegna il premio.
       </AppAlert>
-      <AppAlert type="success" title="Richiesta approvata">
+      <AppAlert type="success" class="mb-0" title="Richiesta approvata">
         <span v-if="(closed.stampsAdded ?? 0) > 0" class="plus-line"><em>+{{ closed.stampsAdded }}</em> {{ closed.stampsAdded === 1 ? 'timbro' : 'timbri' }}</span>
       </AppAlert>
       <!-- Desktop only (display: none below 992): the same code the card shows on the phone and the tablet. -->
@@ -196,7 +196,7 @@ onMounted(load)
 
   <AppCard v-else-if="closed">
     <div class="page-stack">
-      <AppAlert type="warning" :title="closed.status === 'expired' ? 'Richiesta scaduta' : 'Richiesta non confermata'">
+      <AppAlert type="warning" class="mb-0" :title="closed.status === 'expired' ? 'Richiesta scaduta' : 'Richiesta non confermata'">
         Nessun timbro aggiunto.
       </AppAlert>
       <p class="code-line" style="margin: 0">Codice card: <CodeText :code="closed.publicCode" /></p>

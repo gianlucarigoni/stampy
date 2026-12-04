@@ -9,6 +9,10 @@
 // F25: «Gestita da me» switch, staff only, only with more than one member (B50 memberCount): handledByMe=true in the
 //   request, chip, URL, "Filtri · N", reset on a venue change; never for the owner or the customer. F34: Dal/Al have
 //   aria-describedby only while the Periodo message exists.
+// F13-4: from 768 the filters are a 6-track grid (row 1 Esito · Locale / «Gestita da me», row 2 Timbri · Periodo), a panel
+//   behind «Filtri» on the tablet and a bar always there from 992 (chips under it, fields 48 with a precise pointer);
+//   chevron only on customer rows (F40 (2)); hover surface-2 on customer rows only with a precise pointer (F39-8); the card
+//   code never wraps at 360 (F25); Back from a row past the first page reloads those pages and focuses the row (F40 (1)).
 //   npm run dev, then from stampy-frontend/:   E2E_APP_URL=http://localhost:<port> node e2e/history.mjs
 import { APP, check, cleanup, createFixtures, createVenue, finish, newUser, openBrowser, pageFor, psql, section, seedRequests } from './lib.mjs'
 
@@ -62,6 +66,16 @@ try {
   check('status chips carry text (Approvata / Non confermata / Scaduta)', await (async () => { const t = await staff.locator('main').innerText(); return /Approvata/.test(t) && /Non confermata/.test(t) && /Scaduta/.test(t) })())
   check('no email shown', !/@/.test(await staff.locator('main').innerText()))
   check('no horizontal scroll at 360 px', !(await overflow(staff)))
+  const codeFit = () => staff.evaluate(() => [...document.querySelectorAll('li[data-row]')].flatMap((li, n) => {
+    const code = li.querySelector('.hist-code').getBoundingClientRect()
+    const chip = li.querySelector('.app-chip').getBoundingClientRect()
+    const oneLine = code.height < 1.6 * parseFloat(getComputedStyle(li.querySelector('.hist-code')).fontSize)
+    const apart = code.right <= chip.left || code.bottom <= chip.top
+    return oneLine && apart ? [] : [`${n}: ${li.querySelector('.hist-code').textContent} h=${code.height} code ${code.left}-${code.right}/${code.top}-${code.bottom} chip ${chip.left}-${chip.right}/${chip.top}`]
+  }))
+  const wrapped = await codeFit()
+  check('F13-4: at 360 px every card code (11 characters) is on one line and never under the chip (even "Non confermata")', wrapped.length === 0 && (await staff.locator('li[data-row] .app-chip', { hasText: 'Non confermata' }).count()) > 0, wrapped.join(' | '))
+  check('F40 (2): staff rows have no chevron', (await staff.locator('.hist-chevron').count()) === 0)
   const toggle = staff.getByRole('button', { name: /^Filtri/ })
   check('toggle collapsed, >= 44 px', (await toggle.getAttribute('aria-expanded')) === 'false' && (await toggle.boundingBox()).height >= 44)
   check('no venue filter for staff', (await staff.locator('#h-venue').count()) === 0)
@@ -623,6 +637,115 @@ try {
   await tab.getByText('Richiesta non confermata').waitFor()
   check('new tab, rejected: no "Richiedi di nuovo", the old text', (await tab.getByRole('button', { name: 'Richiedi di nuovo' }).count()) === 0 && (await tab.getByText('Avvicina di nuovo il telefono al tag del locale').count()) === 1)
   await tab.context().close()
+
+  section('F40 (2): chevron on customer rows, at every width')
+  await own.goto(`${APP}/history`)
+  await ownRows.first().waitFor()
+  check('390 px: one chevron per customer row, right of the chip, hidden from screen readers', (await own.locator('li[data-row] .hist-chevron').count()) === (await ownRows.count()) && (await own.evaluate(() => [...document.querySelectorAll('li[data-row]')].every((li) => { const c = li.querySelector('.hist-chevron'); return c.getAttribute('aria-hidden') === 'true' && c.getBoundingClientRect().left >= li.querySelector('.app-chip').getBoundingClientRect().right && c.getBoundingClientRect().right <= li.getBoundingClientRect().right }))))
+  check('390 px: the chevron is inside the tap area (the link still covers the right edge)', await own.evaluate(() => { const li = document.querySelector('li[data-row]'); const c = li.querySelector('.hist-chevron').getBoundingClientRect(); return document.elementFromPoint(c.left + c.width / 2, c.top + c.height / 2)?.closest('a.hist-link')?.closest('li') === li }))
+
+  section('F40 (1): Back from a row past the first page')
+  const backReqs = []
+  own.on('request', (r) => { if (r.url().includes('/requests/mine')) backReqs.push(r.url()) })
+  await own.getByRole('button', { name: 'Carica altri' }).click()
+  await own.waitForFunction(() => document.querySelectorAll('li[data-row]').length === 50)
+  const far = links.nth(37)
+  const farId = await idOf(far)
+  await far.click()
+  await own.waitForURL(`**/r/${farId}`)
+  await own.getByText(/Richiesta (approvata|non confermata|scaduta)/).first().waitFor()
+  backReqs.length = 0
+  await backBtn.click()
+  await own.waitForURL(/\/history$/)
+  await own.waitForFunction((id) => document.activeElement?.getAttribute('data-request') === id, farId, { timeout: 5000 }).catch(() => {})
+  check('Back → the two pages are on screen again (50 rows) and the focus is on the row of the second page', (await ownRows.count()) === 50 && (await activeRequest()) === farId, `${await ownRows.count()} ${await activeRequest()}`)
+  check('Back → exactly 2 requests: the first page, then the second with the cursor', backReqs.length === 2 && !/cursor=/.test(backReqs[0]) && /cursor=/.test(backReqs[1]), backReqs.join(' '))
+  // the page scrolls to the focused row smoothly (`scroll-behavior: smooth`): wait for the end of the scroll
+  await own.waitForFunction(() => { const b = document.activeElement?.closest('li')?.getBoundingClientRect(); return b && b.top >= 0 && b.bottom <= innerHeight }, null, { timeout: 5000 }).catch(() => {})
+  const inView = await own.evaluate(() => { const b = document.activeElement.closest('li').getBoundingClientRect(); return { top: b.top, bottom: b.bottom, h: innerHeight, y: scrollY } })
+  check('the focused row is in view', inView.top >= 0 && inView.bottom <= inView.h, JSON.stringify(inView))
+  await own.goto(`${APP}/profile`)
+  backReqs.length = 0
+  await own.getByRole('link', { name: /Storico richieste/ }).click()
+  await ownRows.first().waitFor(); await own.waitForTimeout(500)
+  check('a plain visit (no Back from a row) loads the first page only', (await ownRows.count()) === 25 && backReqs.every((u) => !/cursor=/.test(u)), backReqs.join(' '))
+  await own.getByRole('button', { name: 'Carica altri' }).click()
+  await own.waitForFunction(() => document.querySelectorAll('li[data-row]').length === 50)
+  const near = links.nth(3)
+  const nearId = await idOf(near)
+  await near.click()
+  await own.waitForURL(`**/r/${nearId}`)
+  await own.getByText(/Richiesta (approvata|non confermata|scaduta)/).first().waitFor()
+  await backBtn.click()
+  await own.waitForURL(/\/history$/)
+  await own.waitForFunction((id) => document.activeElement?.getAttribute('data-request') === id, nearId, { timeout: 5000 }).catch(() => {})
+  check('a row of the first page opened with 2 pages on screen: Back gives the 2 pages and the focus', (await ownRows.count()) === 50 && (await activeRequest()) === nearId, `${await ownRows.count()} ${await activeRequest()}`)
+
+  section('F13-4: filter grid on the tablet, bar from 992')
+  const box = (p, sel) => p.locator(sel).boundingBox()
+  const near1 = (a, b) => Math.abs(a - b) <= 1
+  for (const [w, h, coarse] of [[768, 1024], [1024, 768], [1180, 820, true], [1440, 900]]) {
+    for (const scheme of ['light', 'dark']) {
+      const tag = `${w}${coarse ? ' coarse' : ''} ${scheme}`
+      const ctx = await browser.newContext({ viewport: { width: w, height: h }, colorScheme: scheme, hasTouch: !!coarse })
+      await ctx.addCookies([{ name: 'sid', value: fx.staff.token, url: APP }])
+      const p = await ctx.newPage()
+      await p.goto(`${APP}/staff/${V}/history`)
+      await p.locator('li[data-row]').first().waitFor()
+      const bar = w >= 992
+      const tg = p.getByRole('button', { name: /^Filtri/ })
+      if (bar) {
+        check(`${tag}: no «Filtri» toggle, the bar is there without a tap`, (await tg.count()) === 0 && (await p.locator('#h-panel').isVisible()))
+      } else {
+        check(`${tag}: «Filtri» toggle, panel closed at first`, (await tg.count()) === 1 && !(await p.locator('#h-panel').isVisible()))
+        await tg.click()
+      }
+      await p.locator('#h-mine').waitFor({ state: 'attached' })
+      const rel = async (sel) => { const [b, panel] = await Promise.all([box(p, sel), box(p, '#h-panel')]); return { ...b, y: b.y - panel.y } }
+      const fromBefore = await rel('#h-from')
+      const barBefore = (await box(p, '#h-panel')).y
+      await pick(p, 'Approvate')
+      await p.locator('#h-mine').check()
+      await p.waitForTimeout(700)
+      const [st, mine, mn, mx, fr, to] = await Promise.all(['#h-status', '#h-panel .app-switch', '#h-min', '#h-max', '#h-from', '#h-to'].map((s) => box(p, s)))
+      check(`${tag}: row 1 = Esito · «Gestita da me» right beside it, centres on one line`, mine.x > st.x + st.width && near1(mine.y + mine.height / 2, st.y + st.height / 2), JSON.stringify([st, mine]))
+      check(`${tag}: row 2 = Timbri under Esito, Periodo under «Gestita da me»; Min/Max/Dal/Al on one line`, near1(mn.x, st.x) && near1(fr.x, mine.x) && mn.y > st.y + st.height && [mx, fr, to].every((b) => near1(b.y, mn.y)) && near1(mx.x + mx.width, st.x + st.width), JSON.stringify([mn, mx, fr, to]))
+      const frRel = await rel('#h-from')
+      if (bar) check(`${tag}: the bar does not move when filters (and «Azzera») appear`, near1((await box(p, '#h-panel')).y, barBefore), `${barBefore} → ${(await box(p, '#h-panel')).y}; row ${JSON.stringify(await box(p, '.hist-bar-row'))}`)
+      check(`${tag}: Timbri appearing does not move Periodo (in the panel)`, near1(frRel.x, fromBefore.x) && near1(frRel.y, fromBefore.y), JSON.stringify([fromBefore, frRel]))
+      const fieldH = coarse || w < 992 ? 52 : 48
+      check(`${tag}: fields ${fieldH} px (D43: 48 only with a precise pointer from 992)`, [st, mn, fr].every((b) => near1(b.height, fieldH)), JSON.stringify([st.height, mn.height, fr.height]))
+      check(`${tag}: chips ${bar ? 'under the bar' : 'above the panel'}`, await p.evaluate((under) => { const panel = document.getElementById('h-panel').getBoundingClientRect(); const chips = document.querySelector('.hist-chips').getBoundingClientRect(); return under ? chips.top >= panel.bottom : chips.bottom <= panel.top }, bar))
+      check(`${tag}: no horizontal scroll, no chevron on staff rows`, !(await overflow(p)) && (await p.locator('.hist-chevron').count()) === 0)
+      if (w === 1440 && scheme === 'light') {
+        const row = p.locator('li[data-row]').first()
+        const bg0 = await row.evaluate((e) => getComputedStyle(e).backgroundColor)
+        await row.hover()
+        check('1440: no hover on a staff row (not clickable)', (await row.evaluate((e) => getComputedStyle(e).backgroundColor)) === bg0)
+      }
+      await ctx.close()
+    }
+  }
+  for (const [w, h, coarse] of [[768, 1024], [1440, 900], [1180, 820, true]]) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: !!coarse })
+    await ctx.addCookies([{ name: 'sid', value: c1.token, url: APP }])
+    const p = await ctx.newPage()
+    await p.goto(`${APP}/history`)
+    await p.locator('li[data-row]').first().waitFor()
+    if (w < 992) await p.getByRole('button', { name: /^Filtri/ }).click()
+    await p.locator('#h-venue').waitFor()
+    const [st, ve] = await Promise.all([box(p, '#h-status'), box(p, '#h-venue')])
+    check(`customer ${w}: Locale beside Esito on the first row`, ve.x > st.x + st.width && near1(ve.y, st.y), JSON.stringify([st, ve]))
+    check(`customer ${w}: one chevron per row`, (await p.locator('li[data-row] .hist-chevron').count()) === (await p.locator('li[data-row]').count()))
+    const row = p.locator('li.hist-row:not(.is-prize)').first()
+    const bg0 = await row.evaluate((e) => getComputedStyle(e).backgroundColor)
+    await row.hover()
+    const bg1 = await row.evaluate((e) => getComputedStyle(e).backgroundColor)
+    const surface2 = await p.evaluate(() => { const d = document.createElement('div'); d.style.background = 'var(--app-surface-2)'; document.body.append(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c })
+    check(coarse ? `customer ${w} coarse: no hover on the row (touch)` : `customer ${w}: hover on a row = surface-2, pointer cursor (F39-8)`, coarse ? bg1 === bg0 : bg1 === surface2 && (await row.locator('a.hist-link').evaluate((e) => getComputedStyle(e).cursor)) === 'pointer', `${bg0} → ${bg1} (${surface2})`)
+    check(`customer ${w}: no horizontal scroll`, !(await overflow(p)))
+    await ctx.close()
+  }
 
   section('Customer: empty state (no requests) and no overflow at 360 px')
   await empty.goto(`${APP}/history`)
