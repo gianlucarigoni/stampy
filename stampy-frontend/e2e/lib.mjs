@@ -218,10 +218,15 @@ export async function finish(browser) {
  *   #1 and #2 handled by a colleague, #1 closed, a new request on top → the 3rd's top does not move (±1 px);
  *   a tap held on #4's Conferma while the list changes still lands on #4;
  *   the 3rd itself expires → it turns into the alert in place (same top), the cards below go up.
+ * From 768 px (F13-2, D35 A) the same story on the list + detail: 12 requests (rows are short, the page must scroll),
+ * the 5th ROW (rows are short: the page must be scrolled for it to sit in the middle) is selected and watched; the sticky detail never moves; the held tap is on Conferma in the DETAIL of #4
+ * (selected first); when the selected request expires its row turns into the alert in place and the detail shows it;
+ * after its «Chiudi» nothing is selected (F39-3). `touch`: emulated touch screen (`pointer: coarse`, 1180, D40).
  */
 let anchorRuns = 0
-export async function queueAnchorScenario(browser, { width, height = 760, scheme = 'light', label = `${width}/${scheme}` }) {
+export async function queueAnchorScenario(browser, { width, height = 760, scheme = 'light', touch = false, label = `${width}/${scheme}${touch ? '/touch' : ''}` }) {
   const tag = `anchor${++anchorRuns}`
+  const wide = width >= 768
   const venueId = createVenue('E2E anchor')
   const staff = newUser(`${tag}-staff`)
   psql(`INSERT INTO venue_members (user_id, venue_id, role) VALUES ('${staff.id}','${venueId}','staff')`)
@@ -229,84 +234,143 @@ export async function queueAnchorScenario(browser, { width, height = 760, scheme
     fetch(`${APP}/api${path}`, { method, headers: { Cookie: `sid=${staff.token}`, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined })
   const queue = async () => (await (await api(`/venues/${venueId}/requests`)).json()).requests
   const ids = []
-  for (let i = 0; i < 5; i++) ids.unshift(await openRequest(venueId, newUser(`${tag}-${i}`))) // newest first
+  for (let i = 0; i < (wide ? 12 : 5); i++) ids.unshift(await openRequest(venueId, newUser(`${tag}-${i}`))) // newest first
   const codes = Object.fromEntries((await queue()).map((q) => [q.requestId, q.publicCode]))
 
-  const ctx = await browser.newContext({ viewport: { width, height }, colorScheme: scheme })
+  const ctx = await browser.newContext({ viewport: { width, height }, colorScheme: scheme, hasTouch: touch })
   await ctx.addCookies([{ name: 'sid', value: staff.token, url: APP }])
   const p = await ctx.newPage()
   await p.goto(`${APP}/staff/${venueId}`)
-  const card = (id) => p.locator(`#card-${id}`)
-  for (const id of ids) await card(id).waitFor()
-  const top = async (id) => (await card(id).boundingBox()).y
-  const still = (before, after, what) => check(`${label}: ${what}: the 3rd card does not move (${before.toFixed(1)} → ${after.toFixed(1)})`, Math.abs(after - before) <= 1)
-  const watched = ids[2]
-  // The 3rd card in the middle of the screen.
-  await card(watched).evaluate((el) => { const r = el.getBoundingClientRect(); window.scrollBy({ top: r.top + r.height / 2 - window.innerHeight / 2, behavior: 'instant' }) }) // the app scrolls smoothly by default
+  const card = (id) => p.locator(`#card-${id}`) // phone: the card; wide: the detail (only the selected one is visible)
+  const item = (id) => p.locator(wide ? `#row-${id}` : `#card-${id}`) // what the list shows for a request
+  for (const id of ids) await item(id).waitFor({ state: 'attached' })
+  if (touch) check(`${label}: pointer is coarse`, await p.evaluate(() => matchMedia('(pointer: coarse)').matches))
+  const top = async (id) => (await item(id).boundingBox()).y
+  const detailTop = async () => (await p.locator('#queue-detail').boundingBox()).y
+  const toMiddle = (id) => item(id).evaluate((el) => { const r = el.getBoundingClientRect(); window.scrollBy({ top: r.top + r.height / 2 - window.innerHeight / 2, behavior: 'instant' }) }) // the app scrolls smoothly by default
+  const still = (before, after, what) => check(`${label}: ${what}: the watched ${wide ? 'row' : 'card'} does not move (${before.toFixed(1)} → ${after.toFixed(1)})`, Math.abs(after - before) <= 1)
+  const selectedRow = async () => (await p.locator('.queue-row-btn[aria-current="true"]').count()) === 0 ? null : p.locator('.queue-row-btn[aria-current="true"]').evaluate((b) => b.closest('li').id.slice(4))
+  const watched = ids[wide ? 4 : 2]
   await p.waitForTimeout(450) // > the 300 ms tap guard
-  const pendingHeight = (await card(ids[0]).boundingBox()).height
+  let detailY = 0
+  if (wide) {
+    check(`${label}: F39-2: at the opening the first of the list is selected`, (await selectedRow()) === ids[0], String(await selectedRow()))
+    check(`${label}: the detail shows the selected request`, (await card(ids[0]).isVisible()) && (await p.locator('#queue-detail .queue-card:visible').count()) === 1)
+    await toMiddle(watched)
+    await item(watched).locator('button').click()
+    check(`${label}: tapping a row selects it (aria-current) and the detail follows`, (await selectedRow()) === watched && (await card(watched).isVisible()))
+    detailY = await detailTop()
+  }
+  // The 3rd card in the middle of the screen.
+  await toMiddle(watched)
+  await p.waitForTimeout(450)
+  if (wide) detailY = await detailTop()
+  if (wide) {
+    // The bar stops under the 64 px header, the detail under the bar; the focus scroll padding counts both (WCAG 2.4.11).
+    const geo = await p.evaluate(() => {
+      const bar = document.querySelector('.queue-bar').getBoundingClientRect()
+      return { scrollY, barTop: bar.top, barBottom: bar.bottom, detail: document.querySelector('#queue-detail').getBoundingClientRect().top, pad: parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) }
+    })
+    check(`${label}: page scrolled, the bar is sticky under the header (top ${geo.barTop.toFixed(1)})`, geo.scrollY > 0 && Math.abs(geo.barTop - 64) <= 1)
+    check(`${label}: the detail is sticky under the bar (${geo.detail.toFixed(1)} ≥ ${geo.barBottom.toFixed(1)})`, geo.detail >= geo.barBottom - 0.5 && geo.detail - geo.barBottom <= 16)
+    check(`${label}: scroll-padding-top = header + bar + 16 (${geo.pad.toFixed(1)})`, Math.abs(geo.pad - (geo.barBottom + 16)) <= 1)
+  }
+  const detailStill = async (what) => { if (wide) { const y2 = await detailTop(); check(`${label}: ${what}: the detail does not move (${detailY.toFixed(1)} → ${y2.toFixed(1)})`, Math.abs(y2 - detailY) <= 1) } }
+  const pendingHeight = (await item(ids[0]).boundingBox()).height
   let y = await top(watched)
 
   await api(`/venues/${venueId}/requests/${ids[0]}/confirm`, 'POST', { stamps: 1 }) // a colleague
-  await card(ids[0]).getByText('Già gestita', { exact: true }).waitFor({ timeout: 8000 })
+  await item(ids[0]).getByText('Già gestita', { exact: true }).waitFor({ timeout: 8000 })
   still(y, await top(watched), '#1 becomes "Già gestita"')
-  const alert = card(ids[0]).locator('.alert-warning')
-  const closedHeight = (await card(ids[0]).boundingBox()).height
-  check(`${label}: closed card is a small amber alert (${pendingHeight} → ${closedHeight} px)`, (await alert.count()) === 1 && closedHeight < pendingHeight / 2)
+  await detailStill('#1 becomes "Già gestita"')
+  const alert = item(ids[0]).locator('.alert-warning')
+  const closedHeight = (await item(ids[0]).boundingBox()).height
+  if (wide) check(`${label}: closed row is the small amber alert (${pendingHeight} → ${closedHeight} px)`, (await alert.count()) === 1 && closedHeight < pendingHeight * 1.6)
+  else check(`${label}: closed card is a small amber alert (${pendingHeight} → ${closedHeight} px)`, (await alert.count()) === 1 && closedHeight < pendingHeight / 2)
   const alertText = await alert.innerText()
   check(`${label}: alert shows code, time, name and the text`, alertText.includes(codes[ids[0]]) && /\d{2}:\d{2}/.test(alertText) && alertText.includes('E2E') && alertText.includes("Un collega l'ha già"), alertText)
-  const closeBtn = card(ids[0]).getByRole('button', { name: `Chiudi ${codes[ids[0]]}` })
+  const closeBtn = item(ids[0]).getByRole('button', { name: `Chiudi ${codes[ids[0]]}` })
   const cb = await closeBtn.boundingBox()
   check(`${label}: "Chiudi" ≥ 44 px (${cb.width}×${cb.height})`, cb.width >= 44 && cb.height >= 44)
-  check(`${label}: no Conferma on the closed card`, (await card(ids[0]).getByRole('button', { name: /^Conferma/ }).count()) === 0)
-  check(`${label}: no frozen height left on the card`, (await card(ids[0]).evaluate((el) => el.style.minHeight)) === '')
+  check(`${label}: no Conferma on the closed ${wide ? 'row' : 'card'}`, (await item(ids[0]).getByRole('button', { name: /^Conferma/ }).count()) === 0)
+  check(`${label}: no frozen height left on the card`, (await item(ids[0]).evaluate((el) => el.style.minHeight)) === '')
+  if (wide) check(`${label}: the selection did not change by itself`, (await selectedRow()) === watched)
 
   y = await top(watched)
   await api(`/venues/${venueId}/requests/${ids[1]}/reject`, 'POST')
-  await card(ids[1]).getByText('Già gestita', { exact: true }).waitFor({ timeout: 8000 })
+  await item(ids[1]).getByText('Già gestita', { exact: true }).waitFor({ timeout: 8000 })
   still(y, await top(watched), '#2 becomes "Già gestita"')
+  await detailStill('#2 becomes "Già gestita"')
 
   y = await top(watched)
-  await closeBtn.evaluate((b) => b.click()) // the card is above the screen: a script click, no scrolling into view
-  await card(ids[0]).waitFor({ state: 'detached' })
+  await closeBtn.evaluate((b) => b.click()) // the card may be above the screen: a script click, no scrolling into view
+  await item(ids[0]).waitFor({ state: 'detached' })
   still(y, await top(watched), '"Chiudi" on #1')
+  await detailStill('"Chiudi" on #1')
 
   y = await top(watched)
   const fresh = await openRequest(venueId, newUser(`${tag}-new`))
-  await card(fresh).waitFor({ state: 'attached', timeout: 8000 })
+  await item(fresh).waitFor({ state: 'attached', timeout: 8000 })
   still(y, await top(watched), 'a new request arrives on top')
+  await detailStill('a new request arrives on top')
+  if (wide) check(`${label}: a new request does not change the selection`, (await selectedRow()) === watched)
   await p.getByRole('button', { name: /^↑ 1 nuova$/ }).waitFor({ timeout: 2000 }).catch(() => {})
-  check(`${label}: "↑ 1 nuova" shown for the new card above the screen`, (await p.getByRole('button', { name: /^↑ 1 nuova$/ }).count()) === 1)
+  check(`${label}: "↑ 1 nuova" shown for the new ${wide ? 'row' : 'card'} above the screen`, (await p.getByRole('button', { name: /^↑ 1 nuova$/ }).count()) === 1)
 
   // A tap already started on #4's Conferma: the list changes under the finger, the tap still lands on #4.
+  if (wide) {
+    await item(ids[3]).scrollIntoViewIfNeeded()
+    await p.waitForTimeout(450)
+    await item(ids[3]).locator('button').click() // select #4: its Conferma is in the detail
+  }
   const conf4 = card(ids[3]).getByRole('button', { name: /^Conferma/ })
   await conf4.scrollIntoViewIfNeeded()
   await p.waitForTimeout(450)
   const box = await conf4.boundingBox()
+  const row4 = wide ? await top(ids[3]) : 0
   await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
   await p.mouse.down()
   await api(`/venues/${venueId}/requests/${fresh}/reject`, 'POST') // the new card above becomes "Già gestita"
-  await card(fresh).getByText('Già gestita', { exact: true }).waitFor({ timeout: 8000 })
+  await item(fresh).getByText('Già gestita', { exact: true }).waitFor({ timeout: 8000 })
   const moved = (await conf4.boundingBox()).y - box.y
+  if (wide) check(`${label}: held tap in the detail: the selected row #4 does not move either (${row4.toFixed(1)} → ${(await top(ids[3])).toFixed(1)})`, Math.abs((await top(ids[3])) - row4) <= 1)
   await p.waitForTimeout(450)
   await p.mouse.up()
   check(`${label}: held tap: #4's Conferma stays under the finger (${moved.toFixed(1)} px)`, Math.abs(moved) <= 1)
   check(`${label}: the tap lands on #4 ("Confermo 1 prodotto")`, (await card(ids[3]).getByText(/^Confermo 1 prodotto/).count()) === 1)
-  check(`${label}: no other card took the tap`, (await p.getByText(/^Confermo|^Rifiuto la richiesta/).count()) === 1)
+  if (wide) {
+    check(`${label}: the row of #4 is the quiet "Confermo 1 prodotto"`, (await item(ids[3]).getByText(/^Confermo 1 prodotto/).count()) === 1)
+    check(`${label}: no other request took the tap`, (await p.locator('#queue-detail').getByText(/^Confermo|^Rifiuto la richiesta/).count()) === 1 && (await p.locator('.queue-rows').getByText(/^Confermo|^Rifiuto la richiesta/).count()) === 1)
+  } else check(`${label}: no other card took the tap`, (await p.getByText(/^Confermo|^Rifiuto la richiesta/).count()) === 1)
   await card(ids[3]).getByRole('button', { name: /^Annulla/ }).click()
 
   // The watched card itself expires: it turns into the alert in place, the cards below go up.
-  await card(watched).evaluate((el) => { const r = el.getBoundingClientRect(); window.scrollBy({ top: r.top + r.height / 2 - window.innerHeight / 2, behavior: 'instant' }) }) // the app scrolls smoothly by default
+  await toMiddle(watched)
   await p.waitForTimeout(450)
+  if (wide) {
+    await item(watched).locator('button').click() // selected again
+    await p.waitForTimeout(100)
+  }
   y = await top(watched)
   const below = await top(ids[3])
   psql(`UPDATE stamp_requests SET expires_at = now() - interval '1 second' WHERE id='${watched}'`)
-  await card(watched).locator('.alert-warning').waitFor({ timeout: 8000 })
+  await item(watched).locator('.alert-warning').waitFor({ timeout: 8000 })
   still(y, await top(watched), 'it expires itself (transforms in place)')
   const belowAfter = await top(ids[3])
-  check(`${label}: the cards below go up (${below.toFixed(0)} → ${belowAfter.toFixed(0)})`, belowAfter < below - 50)
+  if (wide) {
+    await card(watched).locator('.alert-warning').waitFor({ timeout: 2000 })
+    check(`${label}: the selected request expired: the detail shows the same alert`, (await card(watched).locator('.alert-warning').isVisible()) && (await card(watched).getByRole('button', { name: /^Conferma/ }).count()) === 0)
+    check(`${label}: it stays selected`, (await p.locator(`#row-${watched}.is-selected`).count()) === 1)
+    check(`${label}: only the detail announces it (the row's alert has no role)`, (await item(watched).locator('[role]').count()) === 0)
+    await card(watched).getByRole('button', { name: `Chiudi ${codes[watched]}` }).click()
+    await p.getByText('Nessuna richiesta selezionata').waitFor({ timeout: 2000 })
+    check(`${label}: F39-3: after «Chiudi» nothing is selected, the detail says so`, (await p.getByText('Tocca una richiesta nella lista.').isVisible()) && (await selectedRow()) === null && (await p.locator('.queue-row.is-selected').count()) === 0)
+    check(`${label}: the focus goes to the empty detail`, await p.evaluate(() => !!document.activeElement?.classList.contains('queue-none')))
+    await p.waitForTimeout(3500) // one more poll: still nothing selected
+    check(`${label}: still nothing selected after a poll`, (await selectedRow()) === null)
+  } else check(`${label}: the cards below go up (${below.toFixed(0)} → ${belowAfter.toFixed(0)})`, belowAfter < below - 50)
   check(`${label}: no horizontal scroll`, !(await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)))
-  await p.screenshot({ path: `${shotsDir()}/queue-anchor-${width}-${scheme}.png` })
+  await p.screenshot({ path: `${shotsDir()}/queue-anchor-${width}-${scheme}${touch ? '-touch' : ''}.png` })
   await ctx.close()
   for (const q of await queue()) await api(`/venues/${venueId}/requests/${q.requestId}/reject`, 'POST') // leave nothing pending
 }

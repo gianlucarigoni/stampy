@@ -15,6 +15,13 @@ export const MIN_PRODUCTS = 1
 export const MAX_PRODUCTS = 50 // same limit as the confirm DTO
 export const HIGH_PRODUCTS = 5 // above this a warning line appears (21 §4.11, threshold to validate with staff)
 export const UNDO_MS = 4000
+
+/** «scade tra 3 min» / «scade tra 40 s» / «scade ora», from the device clock (display only: the server decides). */
+export function expiryText(expiresAt: string, now: number) {
+  const left = Math.ceil((new Date(expiresAt).getTime() - now) / 1000)
+  if (left <= 0) return 'scade ora'
+  return left < 60 ? `scade tra ${left} s` : `scade tra ${Math.ceil(left / 60)} min`
+}
 </script>
 
 <script setup lang="ts">
@@ -25,15 +32,20 @@ export const UNDO_MS = 4000
 //   done     -> quiet row with the outcome (never disappears by itself, "Chiudi")
 //   closed   -> "Scaduta" / "Già gestita": a small amber alert that stays until "Chiudi" (D25, F29; the view keeps
 //               the card staff is looking at still on screen, useScrollAnchor)
-// The quantity lives here: it survives the 3 s polling because the component is never re-created for the same request.
+// done and closed are QueueOutcome, the same alert the row of the list shows on tablet/desktop.
+// `detail` (tablet/desktop, F13-2, D35 A): the same card as the detail of the selected request, bigger (code 36,
+// stepper 56, Conferma 64, Rifiuta 48; 50 §0.3), actions on the right when the detail is at least 600 px wide (F39-7).
+// The quantity lives here: it survives the 3 s polling because the component is never re-created for the same request
+// (the view keeps one card per request, also on tablet/desktop where only the selected one is shown).
 import { computed, ref } from 'vue'
 import type { QueueItem } from '@/api/endpoints'
+import QueueOutcome from '@/components/QueueOutcome.vue'
 import AppAlert from '@/components/ui/AppAlert.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppChip from '@/components/ui/AppChip.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import AppIconButton from '@/components/ui/AppIconButton.vue'
-import { formatTime, sinceText } from '@/utils/format'
+import { sinceText } from '@/utils/format'
 
 const props = defineProps<{
   item: QueueItem
@@ -42,6 +54,8 @@ const props = defineProps<{
   isNew?: boolean
   /** Error of the last action on this card (shown under the buttons, only when there is one). */
   error?: string
+  /** Shown as the detail of the selected request (tablet/desktop). */
+  detail?: boolean
 }>()
 const emit = defineEmits<{ confirm: [products: number]; reject: []; undo: []; close: [] }>()
 
@@ -101,11 +115,7 @@ const code = computed(() => props.item.publicCode)
 const codeParts = computed(() => (code.value.length === 8 ? [code.value.slice(0, 4), code.value.slice(4)] : [code.value]))
 const full = computed(() => props.item.stampsCount >= props.item.stampsRequired)
 const leftSeconds = computed(() => Math.ceil((new Date(props.item.expiresAt).getTime() - props.now) / 1000))
-const expiryText = computed(() => {
-  const left = leftSeconds.value
-  if (left <= 0) return 'scade ora'
-  return left < 60 ? `scade tra ${left} s` : `scade tra ${Math.ceil(left / 60)} min`
-})
+const expiry = computed(() => expiryText(props.item.expiresAt, props.now))
 // Shown under the buttons only when needed (no reserved row): it never moves Conferma / Rifiuta.
 const message = computed(() => {
   if (props.error) return { kind: 'error' as const, text: props.error }
@@ -117,17 +127,6 @@ const message = computed(() => {
 
 const undoSeconds = computed(() => (props.state.kind === 'undo' ? Math.max(0, Math.ceil((props.state.deadline - props.now) / 1000)) : 0))
 
-const closedText = computed(() => {
-  if (props.state.kind !== 'closed') return null
-  return {
-    expired: { chip: 'Scaduta', text: 'Il cliente può rifare la richiesta.' },
-    approved: { chip: 'Già gestita', text: "Un collega l'ha già confermata." },
-    rejected: { chip: 'Già gestita', text: "Un collega l'ha già rifiutata." },
-    handled: { chip: 'Già gestita', text: "Un collega l'ha già gestita." },
-    gone: { chip: 'Non più in coda', text: 'La richiesta non è più disponibile.' },
-  }[props.state.reason]
-})
-const doneAt = computed(() => (props.state.kind === 'done' ? formatTime(new Date(props.state.at).toISOString()) : ''))
 const customer = computed(() => props.item.displayName)
 const productsLabel = (n: number) => `${n} ${n === 1 ? 'prodotto' : 'prodotti'}`
 
@@ -138,31 +137,9 @@ defineExpose({ focusQuantity: () => input.value?.focus() })
   <article
     :id="`card-${item.requestId}`"
     class="queue-card card"
-    :class="{ 'is-new': isNew && state.kind === 'pending' }"
+    :class="{ 'is-new': isNew && state.kind === 'pending', 'is-detail': detail, 'is-pending': state.kind === 'pending' }"
   >
-    <!-- Quiet row: the outcome stays until "Chiudi". The reward name is in the confirm answer, not in the queue (D29). -->
-    <template v-if="state.kind === 'done'">
-      <AppAlert
-        v-if="state.outcome.kind === 'approved'"
-        type="success"
-        :title="`Confermata ${doneAt}`"
-        dismissible
-        class="mb-0"
-        @dismiss="emit('close')"
-      >
-        <span class="queue-code-sm">{{ code }}</span>
-        <template v-if="state.outcome.stampsAdded > 0"> · +{{ state.outcome.stampsAdded }} {{ state.outcome.stampsAdded === 1 ? 'timbro' : 'timbri' }}</template>
-        <template v-else-if="state.outcome.rewards === 0"> · nessun timbro aggiunto</template>
-        <p v-if="state.outcome.rewards > 0" class="mt-2 mb-0">
-          <AppChip variant="prize" icon="gift-fill">{{ state.outcome.rewards === 1 ? 'Premio' : `${state.outcome.rewards} premi` }}</AppChip>
-          <strong class="ms-2">Consegna: {{ state.outcome.reward }}</strong>
-        </p>
-        <p v-if="state.outcome.rewardReady" class="mt-2 mb-0 fw-bold">Premio disponibile alla prossima visita</p>
-      </AppAlert>
-      <AppAlert v-else type="warning" :title="`Rifiutata ${doneAt}`" dismissible class="mb-0" @dismiss="emit('close')">
-        <span class="queue-code-sm">{{ code }}</span> · nessun timbro
-      </AppAlert>
-    </template>
+    <QueueOutcome v-if="state.kind === 'done'" :item="item" :state="state" @close="emit('close')" />
 
     <!-- Waiting to be sent: Annulla cancels the call that has not left yet. -->
     <template v-else-if="state.kind === 'undo'">
@@ -181,75 +158,68 @@ defineExpose({ focusQuantity: () => input.value?.focus() })
       <p class="queue-sending mb-0" role="status"><span class="spin" aria-hidden="true" /> Invio…</p>
     </template>
 
-    <!-- Expired or handled elsewhere: a small amber alert, like the outcome rows, until "Chiudi" (F29). -->
-    <AppAlert
-      v-else-if="state.kind === 'closed' && closedText"
-      type="warning"
-      :title="closedText.chip"
-      dismissible
-      :dismiss-label="`Chiudi ${code}`"
-      class="mb-0"
-      @dismiss="emit('close')"
-    >
-      <span class="queue-code-sm">{{ code }}</span> · {{ formatTime(item.createdAt) }}<template v-if="customer"> · {{ customer }}</template>
-      <p class="mt-1 mb-0">{{ closedText.text }}</p>
-    </AppAlert>
+    <QueueOutcome v-else-if="state.kind === 'closed'" :item="item" :state="state" @close="emit('close')" />
 
     <template v-else>
-      <div class="queue-meta">
-        <AppChip v-if="isNew" variant="action">Nuova</AppChip>
-        <span class="queue-time">da {{ sinceText(item.createdAt, now) }}</span>
-        <AppChip v-if="leftSeconds <= 60" variant="warn" icon="clock">{{ expiryText }}</AppChip>
-        <span v-else class="queue-time ms-auto">{{ expiryText }}</span>
+      <!-- Two groups only for the detail (columns from 600 px, F39-7); on the phone they are `display: contents`. -->
+      <div class="queue-info">
+        <div class="queue-meta">
+          <AppChip v-if="isNew" variant="action">Nuova</AppChip>
+          <span class="queue-time">da {{ sinceText(item.createdAt, now) }}</span>
+          <AppChip v-if="leftSeconds <= 60" variant="warn" icon="clock">{{ expiry }}</AppChip>
+          <span v-else class="queue-time ms-auto">{{ expiry }}</span>
+        </div>
+
+        <p class="queue-code-row mb-0"><span class="queue-code" :aria-label="`Codice ${code}`"><span v-for="p in codeParts" :key="p">{{ p }}</span></span></p>
+        <p class="queue-name mb-0" :class="{ 'is-missing': !customer }">{{ customer ?? 'Nome non indicato' }}</p>
+
+        <div class="queue-chips">
+          <template v-if="full">
+            <AppChip variant="prize" icon="gift-fill">Premio</AppChip>
+            <strong>Consegna: premio</strong>
+          </template>
+          <AppChip v-if="item.promotionChanged" variant="neutral" icon="arrow-clockwise">Nuova promozione: la card riparte da zero</AppChip>
+        </div>
+        <p class="mb-0 text-body-secondary">{{ item.stampsCount }} / {{ item.stampsRequired }} timbri<template v-if="full"> · card piena</template></p>
+
+        <div class="stepper" role="group" :aria-label="`Prodotti consumati per ${code}`">
+          <AppIconButton icon="minus" :label="`Un prodotto in meno per ${code}`" :limited="(quantity ?? MAX_PRODUCTS) <= MIN_PRODUCTS" @click="step(-1)" />
+          <input
+              :id="`qty-${item.requestId}`"
+              ref="input"
+              class="form-control quantity-input"
+              :class="{ 'is-invalid': touched && !!quantityProblem }"
+              type="number"
+              inputmode="numeric"
+              :min="MIN_PRODUCTS"
+              :max="MAX_PRODUCTS"
+              step="1"
+              :aria-label="`Numero di prodotti consumati per ${code}`"
+              :aria-invalid="touched && !!quantityProblem"
+              :aria-describedby="message?.kind === 'problem' ? `qty-msg-${item.requestId}` : undefined"
+              :value="inputText"
+              @input="type($event.target as HTMLInputElement)"
+              @change="leaveField"
+              @blur="leaveField"
+          />
+          <AppIconButton icon="plus" :label="`Un prodotto in più per ${code}`" :limited="(quantity ?? MIN_PRODUCTS) >= MAX_PRODUCTS" @click="step(1)" />
+          <span class="quantity-label text-body-secondary" aria-hidden="true">prodotti consumati</span>
+        </div>
       </div>
 
-      <p class="queue-code-row mb-0"><span class="queue-code" :aria-label="`Codice ${code}`"><span v-for="p in codeParts" :key="p">{{ p }}</span></span></p>
-      <p class="queue-name mb-0" :class="{ 'is-missing': !customer }">{{ customer ?? 'Nome non indicato' }}</p>
+      <div class="queue-act">
+        <div class="queue-actions">
+          <AppButton compact icon="check" :aria-label="`Conferma ${code}`" @click="tapConfirm">Conferma</AppButton>
+          <AppButton compact variant="danger-outline" :aria-label="`Rifiuta ${code}`" @click="emit('reject')">Rifiuta</AppButton>
+        </div>
 
-      <div class="queue-chips">
-        <template v-if="full">
-          <AppChip variant="prize" icon="gift-fill">Premio</AppChip>
-          <strong>Consegna: premio</strong>
-        </template>
-        <AppChip v-if="item.promotionChanged" variant="neutral" icon="arrow-clockwise">Nuova promozione: la card riparte da zero</AppChip>
+        <!-- Only when needed, below the buttons: invalid quantity and action error are announced, the high-quantity warning is not. -->
+        <p v-if="message" :id="`qty-msg-${item.requestId}`" class="queue-msg" :class="`is-${message.kind}`" :role="message.kind === 'high' ? undefined : 'alert'">
+          <AppIcon v-if="message.kind === 'error' || message.kind === 'problem'" name="warning-circle-fill" :size="18" />
+          <AppIcon v-else name="warning-fill" :size="18" />
+          <span>{{ message.text }}</span>
+        </p>
       </div>
-      <p class="mb-0 text-body-secondary">{{ item.stampsCount }} / {{ item.stampsRequired }} timbri<template v-if="full"> · card piena</template></p>
-
-      <div class="stepper" role="group" :aria-label="`Prodotti consumati per ${code}`">
-        <AppIconButton icon="minus" :label="`Un prodotto in meno per ${code}`" :limited="(quantity ?? MAX_PRODUCTS) <= MIN_PRODUCTS" @click="step(-1)" />
-        <input
-            :id="`qty-${item.requestId}`"
-            ref="input"
-            class="form-control quantity-input"
-            :class="{ 'is-invalid': touched && !!quantityProblem }"
-            type="number"
-            inputmode="numeric"
-            :min="MIN_PRODUCTS"
-            :max="MAX_PRODUCTS"
-            step="1"
-            :aria-label="`Numero di prodotti consumati per ${code}`"
-            :aria-invalid="touched && !!quantityProblem"
-            :aria-describedby="message?.kind === 'problem' ? `qty-msg-${item.requestId}` : undefined"
-            :value="inputText"
-            @input="type($event.target as HTMLInputElement)"
-            @change="leaveField"
-            @blur="leaveField"
-        />
-        <AppIconButton icon="plus" :label="`Un prodotto in più per ${code}`" :limited="(quantity ?? MIN_PRODUCTS) >= MAX_PRODUCTS" @click="step(1)" />
-        <span class="quantity-label text-body-secondary" aria-hidden="true">prodotti consumati</span>
-      </div>
-
-      <div class="queue-actions">
-        <AppButton compact icon="check" :aria-label="`Conferma ${code}`" @click="tapConfirm">Conferma</AppButton>
-        <AppButton compact variant="danger-outline" :aria-label="`Rifiuta ${code}`" @click="emit('reject')">Rifiuta</AppButton>
-      </div>
-
-      <!-- Only when needed, below the buttons: invalid quantity and action error are announced, the high-quantity warning is not. -->
-      <p v-if="message" :id="`qty-msg-${item.requestId}`" class="queue-msg" :class="`is-${message.kind}`" :role="message.kind === 'high' ? undefined : 'alert'">
-        <AppIcon v-if="message.kind === 'error' || message.kind === 'problem'" name="warning-circle-fill" :size="18" />
-        <AppIcon v-else name="warning-fill" :size="18" />
-        <span>{{ message.text }}</span>
-      </p>
     </template>
   </article>
 </template>
@@ -393,6 +363,79 @@ defineExpose({ focusQuantity: () => input.value?.focus() })
 @keyframes undo-drain {
   from { transform: scaleX(1); }
   to { transform: scaleX(0); }
+}
+/* Phone: the two groups of the detail do not exist for the layout (the card is the one of F11/F28, unchanged). */
+.queue-info,
+.queue-act {
+  display: contents;
+}
+/* Detail of the selected request (tablet/desktop, 50 §0.3): border 2 px `text`, padding 24, bigger code, name, stepper
+   and buttons. Conferma 64, Rifiuta 48, 16 between them; messages still below the buttons. */
+.queue-card.is-detail {
+  gap: 1.25rem;
+  padding: 1.5rem;
+  border: 2px solid var(--app-text);
+  border-radius: 1.125rem;
+}
+.is-detail .queue-info,
+.is-detail .queue-act {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.is-detail .queue-info {
+  gap: 0.75rem;
+}
+.is-detail .queue-act {
+  gap: 1rem;
+}
+.is-detail .queue-meta {
+  font-size: 0.875rem;
+}
+.is-detail .queue-time {
+  font-size: 0.875rem;
+}
+.is-detail .queue-code {
+  font-size: 2.25rem;
+  white-space: nowrap; /* 1024: the 36 px code never wraps (F39-7) */
+}
+.is-detail .queue-name {
+  font-size: 1.1875rem;
+}
+.is-detail .stepper {
+  grid-template-columns: 3.5rem minmax(0, 6rem) 3.5rem;
+  justify-content: start;
+  column-gap: 0.625rem;
+}
+.is-detail .stepper .app-icon-btn {
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 0.875rem;
+}
+.is-detail .quantity-label {
+  white-space: nowrap; /* wider than the 96 px field: it overflows evenly on both sides, centred under it */
+  justify-self: center;
+}
+.is-detail .quantity-input {
+  height: 3.5rem;
+  font-size: 1.75rem;
+  border-radius: 0.875rem;
+}
+.is-detail .queue-actions > .app-btn:first-child {
+  min-height: 4rem; /* Conferma 64 (D43); Rifiuta stays 48 */
+}
+.is-detail .queue-msg {
+  font-size: 0.9375rem;
+}
+/* F39-7: actions in a 280 column on the right only when the detail is at least 600 wide (container `queue-detail` in
+   the view); narrower (1024 and the tablet) they stay below. Top-aligned: a message under Rifiuta never moves Conferma. */
+@container queue-detail (min-width: 600px) {
+  .queue-card.is-detail.is-pending {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 17.5rem;
+    column-gap: 2rem;
+    align-items: start;
+  }
 }
 /* Trial (D28): a glow on the border of a request that just arrived, twice. No movement, no sound, no vibration. */
 .queue-card.is-new {
