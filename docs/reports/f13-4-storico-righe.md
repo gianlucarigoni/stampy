@@ -101,6 +101,9 @@ citato nella voce; ha lo stesso doppio spazio: vedi Lacune).
   Esito, chevron, hover `surface-2` + `pointer` solo con puntatore.
 - `npm run e2e`: verde (staff-input 17, feedback 61, account-delete 21, display-name 16, profile-cards 125,
   customer-area 93). `npm run type-check` e `npm run build` puliti.
+- Dopo `git fetch` + rebase su `main` (F13-2, C34, T14; nessun conflitto): type-check e build puliti, `history.mjs`
+  288 ✔, `npm run e2e` verde al riscaldamento e al secondo giro (staff-input 27, feedback 105, account-delete 21,
+  display-name 16, profile-cards 125, customer-area 93: i primi due crescono per i test arrivati con F13-2).
 - Schermate (Playwright da script Node, non dal server MCP: stesse misure, più rapido) in `stampy-frontend/e2e/shots/`:
   `f13-4-{customer,staff}-{360,390,768,1024,1180-coarse,1440}-{light,dark}.png` (lista) e `…-filtri.png` (pannello o barra
   aperti con Esito «Approvate», per lo staff anche «Gestita da me» acceso): 48 file, nessuno scroll orizzontale.
