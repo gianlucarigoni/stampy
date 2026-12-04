@@ -74,15 +74,6 @@ afterEach(() => {
 
 afterAll(async () => {
   await fx.cleanup();
-  // fx.cleanup trova gli utenti per email: quelli anonimizzati (email NULL) restano, si tolgono per id
-  if (userIds.length) {
-    await pool.query(`DELETE FROM stamp_events WHERE operator_id = ANY($1)`, [userIds]);
-    await pool.query(`DELETE FROM venue_members WHERE user_id = ANY($1)`, [userIds]);
-    await pool.query(`DELETE FROM sessions WHERE user_id = ANY($1)`, [userIds]);
-    await pool.query(`DELETE FROM auth_events WHERE user_id = ANY($1)`, [userIds]);
-    await pool.query(`DELETE FROM auth_identities WHERE user_id = ANY($1)`, [userIds]);
-    await pool.query(`DELETE FROM users WHERE id = ANY($1)`, [userIds]);
-  }
   await pool.end();
 });
 
