@@ -65,7 +65,7 @@ ricarica in sequenza (max 10) e mette il focus sulla riga. Una visita normale ca
 
 ## Assunzioni e cose da validare
 
-- **Disposizione e calendario da approvare** (criterio 2 di #129): mostrati al proprietario prima del merge.
+- Disposizione e calendario **approvati dal proprietario** il 2026-12-10 («Sì, chiudi la task», criterio 2 di #129).
 - «dal - al» (risposta del proprietario) = due campi Dal e Al.
 - Testi nuovi da confermare: «Cancella», «Chiudi», «Mese precedente», «Mese successivo», «Scegli la data: Dal/Al»
   (screen reader), `aria-label="Filtri"`.
@@ -81,7 +81,12 @@ ricarica in sequenza (max 10) e mette il focus sulla riga. Una visita normale ca
   `components/ui/AppField.vue` (prop `inline`), `components/ui/icons.ts` (`calendar-blank`, `caret-left`),
   `composables/useMediaQuery.ts` (`DESKTOP_UP`), `styles/components.scss`, `views/CustomerRequestView.vue` (tre `mb-0`),
   `e2e/history.mjs`.
-- Test backend: nessuno (solo frontend); suite backend non toccata, totale invariato (570 → 570, non rilanciata).
+- Test backend: nessuno aggiunto da questa task (solo frontend). `/verify` alla chiusura: 573 ✔, 0 ✘ (base 570; i 3 in
+  più arrivano da `main`, non da questo branch).
+- **Chiusura (2026-12-10):** rebase su `main` con F13-3 (#128): conflitto in `CustomerRequestView.vue` (ramo «approvata»:
+  F13-3 ha messo gli avvisi in `.request-side`). Mi sono fermato; il proprietario ha approvato di tenere la struttura di
+  F13-3 e riaggiungere solo `class="mb-0"` ai due avvisi. Dopo: build pulita, `npm run e2e` due volte verde,
+  `history.mjs` 305 ✔, `/r/:id` a 390 e 1440 (approvata e non confermata) con 16 px tra gli avvisi, nessun doppio margine.
 - `e2e/history.mjs` **204 → 305 ✔**. I controlli sul campo data nativo (digitazione, `max`/`min`, `type=date`) sono stati
   sostituiti con quelli sul calendario (requisito cambiato dal proprietario); le date non valide si provano da URL. Nuovi:
   calendario (focus, tastiera, Esc, giorni spenti, misure a 360), codice intero a 360, chevron, F40 (1), griglia senza
