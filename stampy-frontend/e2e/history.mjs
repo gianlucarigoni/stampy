@@ -9,6 +9,11 @@
 // F25: «Gestita da me» switch, staff only, only with more than one member (B50 memberCount): handledByMe=true in the
 //   request, chip, URL, "Filtri · N", reset on a venue change; never for the owner or the customer. F34: Dal/Al have
 //   aria-describedby only while the Periodo message exists.
+// F13-4: from 768 the filters are two rows whose fields share the whole width (no holes: Esito · Locale / «Gestita da me»,
+//   then Timbri · Periodo), «Min»/«Max»/«Dal»/«Al» inside the fields, dates only from our calendar (no typing); a panel
+//   behind «Filtri» on the tablet and a bar always there from 992 (chips under it, fields 48 with a precise pointer);
+//   chevron only on customer rows (F40 (2)); hover surface-2 on customer rows only with a precise pointer (F39-8); the card
+//   code never wraps at 360 (F25); Back from a row past the first page reloads those pages and focuses the row (F40 (1)).
 //   npm run dev, then from stampy-frontend/:   E2E_APP_URL=http://localhost:<port> node e2e/history.mjs
 import { APP, check, cleanup, createFixtures, createVenue, finish, newUser, openBrowser, pageFor, psql, section, seedRequests } from './lib.mjs'
 
@@ -16,6 +21,27 @@ let browser
 // Esito is an AppSelect: `statusVal` is the label on its button ("Tutti", "Approvate", …); `pick` opens it and clicks an option.
 const statusVal = (p) => p.locator('#h-status .app-select-value').innerText()
 const pick = async (p, name) => { await p.locator('#h-status').click(); await p.locator('#h-status-list [role=option]', { hasText: new RegExp(`^\\s*${name}\\s*$`) }).click() }
+// Dal / Al are our own calendar (F13-4): the value is on the field button as data-value (YYYY-MM-DD); there is no typing.
+const dateVal = (p, id) => p.locator(`#${id}`).getAttribute('data-value')
+const cal = (p, id) => p.locator(`#${id}-dialog`)
+const dayIn = (p, id, ymd) => cal(p, id).locator(`[data-day="${ymd}"]`)
+/** Opens the calendar of `id` and walks to the month of `ymd` (the calendar stays open). */
+async function showMonth(p, id, ymd) {
+  if (!(await cal(p, id).isVisible())) await p.locator(`#${id}`).click()
+  for (let n = 0; n < 400 && (await dayIn(p, id, ymd).count()) === 0; n++) {
+    const first = await cal(p, id).locator('[data-day]').first().getAttribute('data-day')
+    await cal(p, id).getByRole('button', { name: ymd < first ? 'Mese precedente' : 'Mese successivo' }).click()
+  }
+}
+/** Picks a day in the calendar; '' = «Cancella». */
+async function setDate(p, id, ymd) {
+  if (ymd === '') {
+    await p.locator(`#${id}`).click()
+    return cal(p, id).getByRole('button', { name: 'Cancella' }).click()
+  }
+  await showMonth(p, id, ymd)
+  await dayIn(p, id, ymd).click()
+}
 const overflow = (p) => p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
 try {
   const fx = createFixtures(3)
@@ -62,6 +88,16 @@ try {
   check('status chips carry text (Approvata / Non confermata / Scaduta)', await (async () => { const t = await staff.locator('main').innerText(); return /Approvata/.test(t) && /Non confermata/.test(t) && /Scaduta/.test(t) })())
   check('no email shown', !/@/.test(await staff.locator('main').innerText()))
   check('no horizontal scroll at 360 px', !(await overflow(staff)))
+  const codeFit = () => staff.evaluate(() => [...document.querySelectorAll('li[data-row]')].flatMap((li, n) => {
+    const code = li.querySelector('.hist-code').getBoundingClientRect()
+    const chip = li.querySelector('.app-chip').getBoundingClientRect()
+    const oneLine = code.height < 1.6 * parseFloat(getComputedStyle(li.querySelector('.hist-code')).fontSize)
+    const apart = code.right <= chip.left || code.bottom <= chip.top
+    return oneLine && apart ? [] : [`${n}: ${li.querySelector('.hist-code').textContent} h=${code.height} code ${code.left}-${code.right}/${code.top}-${code.bottom} chip ${chip.left}-${chip.right}/${chip.top}`]
+  }))
+  const wrapped = await codeFit()
+  check('F13-4: at 360 px every card code (11 characters) is on one line and never under the chip (even "Non confermata")', wrapped.length === 0 && (await staff.locator('li[data-row] .app-chip', { hasText: 'Non confermata' }).count()) > 0, wrapped.join(' | '))
+  check('F40 (2): staff rows have no chevron', (await staff.locator('.hist-chevron').count()) === 0)
   const toggle = staff.getByRole('button', { name: /^Filtri/ })
   check('toggle collapsed, >= 44 px', (await toggle.getAttribute('aria-expanded')) === 'false' && (await toggle.boundingBox()).height >= 44)
   check('no venue filter for staff', (await staff.locator('#h-venue').count()) === 0)
@@ -169,29 +205,30 @@ try {
   check('none pressed at first', (await staff.locator('.hist-preset[aria-pressed=true]').count()) === 0)
   histReqs.length = 0
   await pre('Oggi').click(); await settle()
-  check('"Oggi" → Dal = Al = today (local day); URL and fields', query() === `?from=${d0}&to=${d0}` && (await staff.locator('#h-from').inputValue()) === d0 && (await staff.locator('#h-to').inputValue()) === d0, query())
+  check('"Oggi" → Dal = Al = today (local day); URL and fields', query() === `?from=${d0}&to=${d0}` && (await dateVal(staff, 'h-from')) === d0 && (await dateVal(staff, 'h-to')) === d0, query())
   const presetReq = histReqs.at(-1)
   check('"Oggi" is pressed: bold, not underlined, and shows a check icon', (await pre('Oggi').getAttribute('aria-pressed')) === 'true' && (await pre('Oggi').locator('svg').count()) === 1 && (await pre('Oggi').evaluate((e) => getComputedStyle(e).textDecorationLine)) === 'none')
   await reset.click(); await settle()
-  await staff.locator('#h-from').fill(d0); await staff.locator('#h-to').fill(d0); await settle()
-  check('the request sent by the preset is IDENTICAL to typing the same two dates', histReqs.at(-1) === presetReq, `${presetReq}\n${histReqs.at(-1)}`)
+  await setDate(staff, 'h-from', d0); await setDate(staff, 'h-to', d0); await settle()
+  check('the request sent by the preset is IDENTICAL to choosing the same two dates in the calendar', histReqs.at(-1) === presetReq, `${presetReq}\n${histReqs.at(-1)}`)
   await reset.click(); await settle()
   await pre('Ultimi 7 giorni').click(); await settle()
   check('"Ultimi 7 giorni" → from = today - 6, to = today', query() === `?from=${d6}&to=${d0}`, query())
   check('only that preset is pressed', (await pre('Ultimi 7 giorni').getAttribute('aria-pressed')) === 'true' && (await pre('Oggi').getAttribute('aria-pressed')) === 'false')
-  await staff.locator('#h-from').fill(await ymd(-5)); await settle()
-  check('editing a date by hand switches the preset off', (await staff.locator('.hist-preset[aria-pressed=true]').count()) === 0)
+  await setDate(staff, 'h-from', await ymd(-5)); await settle()
+  check('choosing another date switches the preset off', (await staff.locator('.hist-preset[aria-pressed=true]').count()) === 0)
   await pre('Questo mese').click(); await settle()
   check('"Questo mese" → first of the month .. today', query() === `?from=${monthStart}&to=${d0}`, query())
   await pre('Questo mese').click(); await settle()
-  check('tapping the pressed preset again clears the period', query() === '' && (await staff.locator('#h-from').inputValue()) === '')
-  await staff.locator('#h-to').fill(await ymd(1)); await settle()
+  check('tapping the pressed preset again clears the period', query() === '' && (await dateVal(staff, 'h-from')) === '')
+  await staff.goto(`${APP}/staff/${V}/history?to=${await ymd(1)}`) // a future date can only come from the URL now
+  await staff.locator('#h-period-msg').waitFor()
   check('error state of a period is unchanged (future date → message)', (await staff.locator('#h-period-msg').innerText()).includes('Le date nel futuro non sono ammesse.'))
   await pre('Oggi').click(); await settle()
   check('a preset fixes the error', (await staff.locator('#h-period-msg').count()) === 0 && query() === `?from=${d0}&to=${d0}`, query())
-  check('date inputs stay native <input type=date>; color-scheme follows the theme', (await staff.locator('#h-from').getAttribute('type')) === 'date' && (await staff.evaluate(() => getComputedStyle(document.documentElement).colorScheme)) !== 'normal')
+  check('no native date input: Dal/Al are buttons that open our calendar', (await staff.locator('input[type=date]').count()) === 0 && (await staff.locator('#h-from').getAttribute('aria-haspopup')) === 'dialog')
   const scheme = (t) => staff.evaluate((th) => { document.documentElement.setAttribute('data-bs-theme', th); return getComputedStyle(document.documentElement).colorScheme }, t)
-  check('color-scheme: light in the light theme, dark in the dark theme (native date picker follows)', (await scheme('dark')) === 'dark' && (await scheme('light')) === 'light')
+  check('color-scheme: light in the light theme, dark in the dark theme', (await scheme('dark')) === 'dark' && (await scheme('light')) === 'light')
   await reset.click(); await settle()
 
   section('Staff: invalid filters (error next to the field)')
@@ -209,14 +246,40 @@ try {
   const day = (o) => staff.evaluate((d) => { const t = new Date(Date.now() + d * 864e5); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}` }, o)
   const [yest, today, tom] = [await day(-1), await day(0), await day(1)]
   await reset.click(); await settle()
-  check('both dates max = today; "Al" min follows "Dal"', (await staff.locator('#h-from').getAttribute('max')) === today && (await staff.locator('#h-to').getAttribute('min')) === null)
+  const isOff = async (id, ymd) => { await showMonth(staff, id, ymd); return (await dayIn(staff, id, ymd).getAttribute('aria-disabled')) === 'true' }
+  await staff.locator('#h-from').click()
+  check('calendar: a modal dialog named after the field, the focus on today, "Mese successivo" off', (await cal(staff, 'h-from').isVisible()) && /Dal/.test(await cal(staff, 'h-from').getAttribute('aria-label')) && (await staff.evaluate(() => document.activeElement?.getAttribute('data-day'))) === today && (await cal(staff, 'h-from').getByRole('button', { name: 'Mese successivo' }).getAttribute('aria-disabled')) === 'true')
+  const dayBox = await dayIn(staff, 'h-from', today).boundingBox()
+  check('calendar at 360: days >= 40 px, arrows >= 44 px, inside the screen', dayBox.height >= 44 && dayBox.width >= 40 && (await cal(staff, 'h-from').getByRole('button', { name: 'Mese precedente' }).boundingBox()).height >= 44 && (await cal(staff, 'h-from').boundingBox()).width <= 360, JSON.stringify(dayBox))
+  const focused = () => staff.evaluate(() => document.activeElement?.getAttribute('data-day'))
+  await staff.keyboard.press('ArrowLeft')
+  check('keyboard: ArrowLeft → yesterday', (await focused()) === yest, await focused())
+  await staff.keyboard.press('ArrowUp')
+  check('keyboard: ArrowUp → a week before', (await focused()) === (await day(-8)), await focused())
+  await staff.keyboard.press('PageUp')
+  check('keyboard: PageUp → previous month', (await focused()).slice(0, 7) < (await day(-8)).slice(0, 7), await focused())
+  await staff.keyboard.press('Escape')
+  check('Esc closes without choosing and gives the focus back to the field', !(await cal(staff, 'h-from').isVisible()) && (await dateVal(staff, 'h-from')) === '' && (await staff.evaluate(() => document.activeElement?.id)) === 'h-from' && query() === '')
+  check('a future day cannot be chosen', await isOff('h-from', tom))
+  await dayIn(staff, 'h-from', tom).click({ force: true })
+  check('… a tap on it does nothing', (await cal(staff, 'h-from').isVisible()) && (await dateVal(staff, 'h-from')) === '')
+  await staff.keyboard.press('Escape')
+  await setDate(staff, 'h-from', yest); await settle()
+  check('"Al": the days before "Dal" cannot be chosen', await isOff('h-to', await day(-2)))
+  await staff.keyboard.press('Escape')
+  await reset.click(); await settle()
+  await staff.goto(`${APP}/staff/${V}/history?to=${tom}`)
+  await staff.locator('#h-period-msg').waitFor()
+  await settle()
   histReqs.length = 0
-  await staff.locator('#h-to').fill(tom); await settle()
-  check('future date → error under Periodo, no request', (await staff.locator('#h-period-msg').innerText()).includes('Le date nel futuro non sono ammesse.') && histReqs.length === 0)
-  check('invalid date fields show no icon over the text (F32): no .app-field-icon, text not clipped', (await staff.locator('#h-to').evaluate((e) => e.parentElement.querySelector('.app-field-icon') === null && parseFloat(getComputedStyle(e).paddingRight) <= 10)))
-  await staff.locator('#h-from').fill(today); await staff.locator('#h-to').fill('2000-01-01'); await settle()
-  check('"Al" before "Dal" → error, no request', (await staff.locator('#h-period-msg').innerText()).includes('prima della data') && histReqs.length === 0)
-  await staff.locator('#h-from').fill(yest); await staff.locator('#h-to').fill(today); await settle()
+  check('future date in the URL → error under Periodo, no list', (await staff.locator('#h-period-msg').innerText()).includes('Le date nel futuro non sono ammesse.') && (await rowsEl().count()) === 0)
+  check('invalid date field: danger border and bar, no icon over the text (F32)', (await staff.locator('#h-to').evaluate((e) => e.classList.contains('is-invalid') && getComputedStyle(e).boxShadow !== 'none')))
+  await staff.goto(`${APP}/staff/${V}/history?from=${today}&to=2000-01-01`)
+  await staff.locator('#h-period-msg').waitFor()
+  await settle()
+  histReqs.length = 0
+  check('"Al" before "Dal" → error, no list', (await staff.locator('#h-period-msg').innerText()).includes('prima della data') && (await rowsEl().count()) === 0)
+  await setDate(staff, 'h-to', ''); await setDate(staff, 'h-from', yest); await setDate(staff, 'h-to', today); await settle()
   check('valid range → error gone, "to" sent as the local end of day', (await staff.locator('#h-period-msg').count()) === 0 && query() === `?from=${yest}&to=${today}` && /to=/.test(histReqs.at(-1) ?? ''), histReqs.at(-1))
   check('chips "Dal …" and "Al …"', (await staff.locator('.hist-chip', { hasText: /^Dal / }).count()) === 1 && (await staff.locator('.hist-chip', { hasText: /^Al / }).count()) === 1)
   await reset.click(); await settle()
@@ -340,9 +403,10 @@ try {
   await staff.getByRole('button', { name: /^Filtri/ }).click()
   const descOf = () => Promise.all(['#h-from', '#h-to'].map((q) => staff.locator(q).getAttribute('aria-describedby')))
   check('no Periodo message → Dal and Al have no aria-describedby', (await descOf()).every((d) => d === null) && (await staff.locator('#h-period-msg').count()) === 0, (await descOf()).join(' '))
-  await staff.locator('#h-to').fill(await day(1)); await settle()
+  await staff.goto(`${APP}/staff/${V}/history?to=${await day(1)}`)
+  await staff.locator('#h-period-msg').waitFor()
   check('future date → both point to #h-period-msg, which exists', (await descOf()).every((d) => d === 'h-period-msg') && (await staff.locator('#h-period-msg').count()) === 1, (await descOf()).join(' '))
-  await staff.locator('#h-to').fill(''); await settle()
+  await setDate(staff, 'h-to', ''); await settle()
   check('message gone → aria-describedby gone again', (await descOf()).every((d) => d === null), (await descOf()).join(' '))
 
   section('F25: «Gestita da me» (staff, venue with 2 members)')
@@ -361,7 +425,7 @@ try {
   const swRow = staff.locator('#h-panel .app-switch')
   check('switch present: a checkbox with role=switch, labelled «Gestita da me», off', (await sw.count()) === 1 && (await sw.evaluate((e) => e.tagName === 'INPUT' && e.type === 'checkbox')) && !(await sw.isChecked()))
   check('the whole row is the target: >= 44 px tall, as wide as the panel row', (await swRow.boundingBox()).height >= 44 && Math.abs((await sw.boundingBox()).width - (await swRow.boundingBox()).width) < 1, JSON.stringify(await swRow.boundingBox()))
-  check('placed right after Esito, before Periodo', await staff.evaluate(() => { const kids = [...document.querySelector('#h-panel').children]; const i = kids.findIndex((k) => k.querySelector?.('#h-status') || k.id === 'h-status'); return kids[i + 1]?.classList.contains('app-switch') }))
+  check('placed right after Esito, before Periodo', await staff.evaluate(() => document.querySelector('#h-status').closest('.app-select').nextElementSibling?.classList.contains('app-switch')))
   check('off: the first request has no handledByMe', histReqs.length >= 1 && histReqs.every((u) => !/handledByMe/.test(u)), histReqs.join(' '))
   check('total without the switch = every request of the venue', (await staff.locator('.hist-count').innerText()) === `${allTotal()} richieste`, await staff.locator('.hist-count').innerText())
   histReqs.length = 0
@@ -623,6 +687,122 @@ try {
   await tab.getByText('Richiesta non confermata').waitFor()
   check('new tab, rejected: no "Richiedi di nuovo", the old text', (await tab.getByRole('button', { name: 'Richiedi di nuovo' }).count()) === 0 && (await tab.getByText('Avvicina di nuovo il telefono al tag del locale').count()) === 1)
   await tab.context().close()
+
+  section('F40 (2): chevron on customer rows, at every width')
+  await own.goto(`${APP}/history`)
+  await ownRows.first().waitFor()
+  check('390 px: one chevron per customer row, right of the chip, hidden from screen readers', (await own.locator('li[data-row] .hist-chevron').count()) === (await ownRows.count()) && (await own.evaluate(() => [...document.querySelectorAll('li[data-row]')].every((li) => { const c = li.querySelector('.hist-chevron'); return c.getAttribute('aria-hidden') === 'true' && c.getBoundingClientRect().left >= li.querySelector('.app-chip').getBoundingClientRect().right && c.getBoundingClientRect().right <= li.getBoundingClientRect().right }))))
+  check('390 px: the chevron is inside the tap area (the link still covers the right edge)', await own.evaluate(() => { const li = document.querySelector('li[data-row]'); const c = li.querySelector('.hist-chevron').getBoundingClientRect(); return document.elementFromPoint(c.left + c.width / 2, c.top + c.height / 2)?.closest('a.hist-link')?.closest('li') === li }))
+
+  section('F40 (1): Back from a row past the first page')
+  const backReqs = []
+  own.on('request', (r) => { if (r.url().includes('/requests/mine')) backReqs.push(r.url()) })
+  await own.getByRole('button', { name: 'Carica altri' }).click()
+  await own.waitForFunction(() => document.querySelectorAll('li[data-row]').length === 50)
+  const far = links.nth(37)
+  const farId = await idOf(far)
+  await far.click()
+  await own.waitForURL(`**/r/${farId}`)
+  await own.getByText(/Richiesta (approvata|non confermata|scaduta)/).first().waitFor()
+  backReqs.length = 0
+  await backBtn.click()
+  await own.waitForURL(/\/history$/)
+  await own.waitForFunction((id) => document.activeElement?.getAttribute('data-request') === id, farId, { timeout: 5000 }).catch(() => {})
+  check('Back → the two pages are on screen again (50 rows) and the focus is on the row of the second page', (await ownRows.count()) === 50 && (await activeRequest()) === farId, `${await ownRows.count()} ${await activeRequest()}`)
+  check('Back → exactly 2 requests: the first page, then the second with the cursor', backReqs.length === 2 && !/cursor=/.test(backReqs[0]) && /cursor=/.test(backReqs[1]), backReqs.join(' '))
+  // the page scrolls to the focused row smoothly (`scroll-behavior: smooth`): wait for the end of the scroll
+  await own.waitForFunction(() => { const b = document.activeElement?.closest('li')?.getBoundingClientRect(); return b && b.top >= 0 && b.bottom <= innerHeight }, null, { timeout: 5000 }).catch(() => {})
+  const inView = await own.evaluate(() => { const b = document.activeElement.closest('li').getBoundingClientRect(); return { top: b.top, bottom: b.bottom, h: innerHeight, y: scrollY } })
+  check('the focused row is in view', inView.top >= 0 && inView.bottom <= inView.h, JSON.stringify(inView))
+  await own.goto(`${APP}/profile`)
+  backReqs.length = 0
+  await own.getByRole('link', { name: /Storico richieste/ }).click()
+  await ownRows.first().waitFor(); await own.waitForTimeout(500)
+  check('a plain visit (no Back from a row) loads the first page only', (await ownRows.count()) === 25 && backReqs.every((u) => !/cursor=/.test(u)), backReqs.join(' '))
+  await own.getByRole('button', { name: 'Carica altri' }).click()
+  await own.waitForFunction(() => document.querySelectorAll('li[data-row]').length === 50)
+  const near = links.nth(3)
+  const nearId = await idOf(near)
+  await near.click()
+  await own.waitForURL(`**/r/${nearId}`)
+  await own.getByText(/Richiesta (approvata|non confermata|scaduta)/).first().waitFor()
+  await backBtn.click()
+  await own.waitForURL(/\/history$/)
+  await own.waitForFunction((id) => document.activeElement?.getAttribute('data-request') === id, nearId, { timeout: 5000 }).catch(() => {})
+  check('a row of the first page opened with 2 pages on screen: Back gives the 2 pages and the focus', (await ownRows.count()) === 50 && (await activeRequest()) === nearId, `${await ownRows.count()} ${await activeRequest()}`)
+
+  section('F13-4: filter grid on the tablet, bar from 992')
+  const box = (p, sel) => p.locator(sel).boundingBox()
+  const near1 = (a, b) => Math.abs(a - b) <= 1
+  for (const [w, h, coarse] of [[768, 1024], [1024, 768], [1180, 820, true], [1440, 900]]) {
+    for (const scheme of ['light', 'dark']) {
+      const tag = `${w}${coarse ? ' coarse' : ''} ${scheme}`
+      const ctx = await browser.newContext({ viewport: { width: w, height: h }, colorScheme: scheme, hasTouch: !!coarse })
+      await ctx.addCookies([{ name: 'sid', value: fx.staff.token, url: APP }])
+      const p = await ctx.newPage()
+      await p.goto(`${APP}/staff/${V}/history`)
+      await p.locator('li[data-row]').first().waitFor()
+      const bar = w >= 992
+      const tg = p.getByRole('button', { name: /^Filtri/ })
+      if (bar) {
+        check(`${tag}: no «Filtri» toggle, the bar is there without a tap`, (await tg.count()) === 0 && (await p.locator('#h-panel').isVisible()))
+      } else {
+        check(`${tag}: «Filtri» toggle, panel closed at first`, (await tg.count()) === 1 && !(await p.locator('#h-panel').isVisible()))
+        await tg.click()
+      }
+      await p.locator('#h-mine').waitFor({ state: 'attached' })
+      const barBefore = (await box(p, '#h-panel')).y
+      const [st0, mine0, fr0, to0] = await Promise.all(['#h-status', '#h-panel .app-switch', '#h-from', '#h-to'].map((s) => box(p, s)))
+      check(`${tag}: no holes with «Tutti»: Dal/Al take the whole second row, as wide as Esito + switch`, near1(fr0.x, st0.x) && near1(to0.x + to0.width, mine0.x + mine0.width) && near1(fr0.width, to0.width), JSON.stringify([st0, mine0, fr0, to0]))
+      await pick(p, 'Approvate')
+      await p.locator('#h-mine').check()
+      await p.waitForTimeout(700)
+      if (bar) check(`${tag}: the bar does not move when filters (and «Azzera») appear`, near1((await box(p, '#h-panel')).y, barBefore), `${barBefore} → ${(await box(p, '#h-panel')).y}`)
+      const [st, mine, mn, mx, fr, to] = await Promise.all(['#h-status', '#h-panel .app-switch', '#h-min', '#h-max', '#h-from', '#h-to'].map((s) => box(p, s)))
+      check(`${tag}: row 1 = Esito · «Gestita da me», centres on one line, same width`, mine.x > st.x + st.width && near1(mine.y + mine.height / 2, st.y + st.height / 2) && near1(mine.width, st.width), JSON.stringify([st, mine]))
+      check(`${tag}: row 2 = Min · Max · Dal · Al on one line, from edge to edge`, near1(mn.x, st.x) && mn.y > st.y + st.height && [mx, fr, to].every((b) => near1(b.y, mn.y)) && near1(to.x + to.width, mine.x + mine.width) && mn.x < mx.x && mx.x < fr.x && fr.x < to.x, JSON.stringify([mn, mx, fr, to]))
+      check(`${tag}: «Min»/«Max» inside their fields and still there once filled`, await (async () => { await p.locator('#h-min').fill('1'); const l = await box(p, '#h-panel label[for="h-min"]'); const f = await box(p, '#h-min'); return l.x >= f.x && l.x + l.width < f.x + f.width && l.y >= f.y && l.y + l.height <= f.y + f.height })())
+      const fieldH = coarse || w < 992 ? 52 : 48
+      check(`${tag}: fields ${fieldH} px (D43: 48 only with a precise pointer from 992)`, [st, mn, fr].every((b) => near1(b.height, fieldH)), JSON.stringify([st.height, mn.height, fr.height]))
+      check(`${tag}: chips ${bar ? 'under the bar' : 'above the panel'}`, await p.evaluate((under) => { const panel = document.getElementById('h-panel').getBoundingClientRect(); const chips = document.querySelector('.hist-chips').getBoundingClientRect(); return under ? chips.top >= panel.bottom : chips.bottom <= panel.top }, bar))
+      check(`${tag}: no horizontal scroll, no chevron on staff rows`, !(await overflow(p)) && (await p.locator('.hist-chevron').count()) === 0)
+      if (w === 1440 && scheme === 'light') {
+        const row = p.locator('li[data-row]').first()
+        const bg0 = await row.evaluate((e) => getComputedStyle(e).backgroundColor)
+        await row.hover()
+        check('1440: no hover on a staff row (not clickable)', (await row.evaluate((e) => getComputedStyle(e).backgroundColor)) === bg0)
+      }
+      await ctx.close()
+    }
+  }
+  {
+    const p = await pageFor(browser, owner.token, { width: 1024, height: 768 })
+    await p.goto(`${APP}/staff/${V}/history`)
+    await p.locator('li[data-row]').first().waitFor()
+    const [st, fr, to] = await Promise.all(['#h-status', '#h-from', '#h-to'].map((s) => box(p, s)))
+    check('owner 1024 (nothing beside Esito): Esito takes the whole row', near1(st.x, fr.x) && near1(st.x + st.width, to.x + to.width), JSON.stringify([st, fr, to]))
+    await p.context().close()
+  }
+  for (const [w, h, coarse] of [[768, 1024], [1440, 900], [1180, 820, true]]) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: !!coarse })
+    await ctx.addCookies([{ name: 'sid', value: c1.token, url: APP }])
+    const p = await ctx.newPage()
+    await p.goto(`${APP}/history`)
+    await p.locator('li[data-row]').first().waitFor()
+    if (w < 992) await p.getByRole('button', { name: /^Filtri/ }).click()
+    await p.locator('#h-venue').waitFor()
+    const [st, ve] = await Promise.all([box(p, '#h-status'), box(p, '#h-venue')])
+    check(`customer ${w}: Locale beside Esito on the first row`, ve.x > st.x + st.width && near1(ve.y, st.y), JSON.stringify([st, ve]))
+    check(`customer ${w}: one chevron per row`, (await p.locator('li[data-row] .hist-chevron').count()) === (await p.locator('li[data-row]').count()))
+    const row = p.locator('li.hist-row:not(.is-prize)').first()
+    const bg0 = await row.evaluate((e) => getComputedStyle(e).backgroundColor)
+    await row.hover()
+    const bg1 = await row.evaluate((e) => getComputedStyle(e).backgroundColor)
+    const surface2 = await p.evaluate(() => { const d = document.createElement('div'); d.style.background = 'var(--app-surface-2)'; document.body.append(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c })
+    check(coarse ? `customer ${w} coarse: no hover on the row (touch)` : `customer ${w}: hover on a row = surface-2, pointer cursor (F39-8)`, coarse ? bg1 === bg0 : bg1 === surface2 && (await row.locator('a.hist-link').evaluate((e) => getComputedStyle(e).cursor)) === 'pointer', `${bg0} → ${bg1} (${surface2})`)
+    check(`customer ${w}: no horizontal scroll`, !(await overflow(p)))
+    await ctx.close()
+  }
 
   section('Customer: empty state (no requests) and no overflow at 360 px')
   await empty.goto(`${APP}/history`)

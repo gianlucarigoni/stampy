@@ -126,8 +126,8 @@
     box-shadow: none;
   }
 }
-.app-field-control.is-date .form-control.is-invalid {
-  padding-right: 0.5rem; // no invalid icon on a date field (F32): the text keeps its room
+.app-field-control.is-inline .form-control.is-invalid {
+  padding-right: 0.5rem; // no invalid icon: the text keeps its room
 }
 .app-field-icon {
   position: absolute;
@@ -555,12 +555,21 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.25rem 0.5rem;
+  min-height: 2.75rem; // from 992 there is no toggle: «Azzera» (44) appearing does not push the bar and the list down
   margin-bottom: 0.5rem;
 }
 // Open = `surface-2` + 2 px border in the text color (not the orange fill: orange is the primary action, 21 §4.1).
 .hist-toggle[aria-expanded="true"] {
   background-color: var(--app-surface-2);
   border: 2px solid var(--app-text);
+}
+// «Azzera» is exactly 44 tall (the min-height of the row): its padding would make it 45 and move the bar a pixel.
+.hist-bar-row > .btn-link {
+  padding-block: 0;
+}
+// From 992 there is no toggle: «Azzera» opens the row, flush with the column like the title.
+.hist-bar-row > .btn-link:first-child {
+  padding-left: 0;
 }
 .hist-count {
   flex: 1 0 auto;
@@ -650,6 +659,52 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 0.75rem;
+}
+// F13-4: the panel has two rows, Esito · Locale / «Gestita da me» and Timbri · Periodo. On the phone the rows are not
+// there (`contents`: one column, as before). From 768 the fields of a row share its whole width, whatever is there: no
+// holes when Timbri, Locale or the switch are missing. Periodo is twice Timbri, so Min/Max are half of Dal/Al.
+.hist-frow {
+  display: contents;
+}
+@media (min-width: $bp-tablet) {
+  .hist-panel {
+    gap: 1rem;
+    .hist-frow {
+      display: flex;
+      align-items: flex-start;
+      gap: 1rem;
+    }
+    .hist-frow > * {
+      flex: 1 1 0;
+      min-width: 0;
+    }
+    .hist-frow > .hist-f-period {
+      flex-grow: 2;
+    }
+    .hist-frow > .hist-f-side {
+      align-self: flex-end; // the switch sits on the line of the Esito field, not of its label
+    }
+    .hist-pair {
+      gap: 1rem;
+    }
+  }
+  .hist-f-side.app-switch {
+    min-height: 3.25rem; // as tall as the field beside it, so their centres line up
+  }
+}
+// D43: with a precise pointer the filter fields of the desktop bar are 48 (the targets stay ≥ 44).
+@media (min-width: $bp-desktop) and (pointer: fine) {
+  .hist-panel {
+    .form-control,
+    .app-select-btn,
+    .app-date-btn {
+      min-height: 3rem;
+      padding-block: 0.5rem; // the text fields get their height from the padding, not from min-height
+    }
+    .hist-f-side.app-switch {
+      min-height: 3rem;
+    }
+  }
 }
 
 // --- F20: custom select (AppSelect), period presets ------------------------------------------------------------------------
@@ -815,6 +870,7 @@
   color: var(--app-text-2);
 }
 .hist-list {
+  container: hist-list / inline-size;
   margin: 0 0 0.5rem;
   padding: 0;
   list-style: none;
@@ -887,7 +943,7 @@
 .hist-code {
   font: 700 0.875rem/1.2 "Unbounded", system-ui, sans-serif;
   letter-spacing: 0.02em;
-  overflow-wrap: anywhere;
+  white-space: nowrap; // the 11 characters of a card code never break (report F25: at 360 with a wide chip they did)
 }
 .hist-detail {
   font-size: 0.875rem;
@@ -902,6 +958,47 @@
 }
 .hist-row .app-chip {
   flex: none;
+}
+// A staff row whose list is narrower than 360 (a 360 px phone): code (11 characters, never broken) and the widest chip
+// («Non confermata») do not fit on one line, so the code takes the whole first line and the chip moves beside the detail.
+// From 390 the row is the usual one (report F25). In rem, so enlarged text moves it like zoom does.
+@container hist-list (max-width: 22.5rem) {
+  .hist-row:has(.hist-code) {
+    display: grid;
+    grid-template-columns: 2.75rem minmax(0, 1fr) auto;
+    grid-template-areas: "time code code" "time detail chip";
+    column-gap: 0.75rem;
+    row-gap: 0.25rem;
+    .hist-main {
+      display: contents;
+    }
+    .hist-time {
+      grid-area: time;
+    }
+    .hist-code {
+      grid-area: code;
+    }
+    .hist-detail {
+      grid-area: detail;
+    }
+    .app-chip {
+      grid-area: chip;
+      align-self: start;
+    }
+  }
+}
+// F40 (2): customer rows open the request; the chevron says so at every width. Staff rows have none (not clickable).
+.hist-chevron {
+  flex: none;
+  align-self: center;
+  margin-left: -0.25rem; // 8 from the chip: it belongs to the row, not a control of its own
+  color: var(--app-text-2);
+}
+// F39-8: a customer row (it has the stretched link) gets the hover of the row-links, only with a precise pointer.
+@media (hover: hover) and (pointer: fine) {
+  .hist-row:has(.hist-link):hover {
+    background: var(--app-surface-2);
+  }
 }
 .hist-skeleton {
   .hist-row {
@@ -943,6 +1040,153 @@
   .hist-progress {
     animation: none;
   }
+}
+
+// --- F13-4: label inside the field (AppField `inline`) and date field with our own calendar (AppDatePicker) -----------------
+.app-field-control.is-inline {
+  display: flex;
+  align-items: center;
+}
+.app-field-inline {
+  position: absolute;
+  left: 0.875rem;
+  color: var(--app-text-2);
+  font-weight: 700;
+  pointer-events: none; // a tap on the word reaches the input
+}
+.app-field-control.is-inline .form-control {
+  padding-left: 3.5rem; // room for «Min» / «Max»
+}
+.app-date {
+  container-type: inline-size; // the calendar icon leaves a narrow field to the date
+}
+.app-date-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  width: 100%;
+  min-height: 3.25rem; // 52, like the fields
+  padding: 0.5rem 0.625rem;
+  color: var(--app-text);
+  background: var(--app-surface);
+  border: var(--app-field-bw) solid var(--app-field);
+  border-radius: var(--bs-border-radius);
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 500;
+  text-align: left;
+  &:active,
+  &[aria-expanded="true"] {
+    background: var(--app-surface-2);
+  }
+  &.is-invalid {
+    border-color: var(--app-danger);
+    box-shadow: inset 4px 0 0 var(--app-danger);
+  }
+}
+.app-date-label {
+  color: var(--app-text-2);
+  font-weight: 700;
+}
+.app-date-value {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.app-date-icon {
+  flex: none;
+}
+@container (max-width: 11.5rem) {
+  .app-date-icon {
+    display: none;
+  }
+}
+.app-date-dialog {
+  width: min(22rem, calc(100vw - 1rem));
+  padding: 0.75rem;
+  color: var(--app-text);
+  background: var(--app-surface);
+  border: 1.5px solid var(--app-field);
+  border-radius: 1.125rem;
+  &::backdrop {
+    background: var(--app-scrim);
+  }
+}
+.app-date-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.app-date-month {
+  margin: 0;
+  font: 700 1rem/1.2 "Figtree", system-ui, sans-serif;
+  letter-spacing: 0;
+  text-transform: capitalize;
+}
+.app-date-nav,
+.app-date-day {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  &[aria-disabled="true"] {
+    color: var(--app-text-2);
+    opacity: 0.45;
+    cursor: default;
+  }
+}
+.app-date-nav {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+.app-date-grid {
+  width: 100%;
+  margin-top: 0.25rem;
+  table-layout: fixed;
+  text-align: center;
+  th {
+    padding: 0.25rem 0;
+    font-size: 0.8125rem;
+    color: var(--app-text-2);
+  }
+  td {
+    padding: 0;
+  }
+}
+.app-date-day {
+  width: 2.75rem;
+  max-width: 100%;
+  height: 2.75rem;
+  margin: 0 auto;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  &.is-today {
+    border: 2px solid var(--app-field);
+  }
+  // selected: fill and bold, never colour alone
+  &.is-selected {
+    background: var(--app-action);
+    color: var(--app-action-fg);
+    border: 2px solid var(--app-action-bd);
+    font-weight: 800;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .app-date-nav:not([aria-disabled="true"]):hover,
+  .app-date-day:not([aria-disabled="true"], .is-selected):hover,
+  .app-date-btn:hover {
+    background: var(--app-surface-2);
+  }
+}
+.app-date-foot {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.25rem;
 }
 
 // --- F9: taller final danger button (its label is long and may wrap on 360 px) ----------------------------------------
