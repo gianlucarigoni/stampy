@@ -5,9 +5,9 @@ import AppEmptyState from '@/components/ui/AppEmptyState.vue'
 </script>
 
 <template>
-  <div class="container narrow py-3">
+  <div class="container narrow app-shell">
     <AppHeader />
-    <main id="main" tabindex="-1">
+    <main id="main" tabindex="-1" class="app-main app-main-login">
       <AppEmptyState icon="compass" title="Pagina non trovata">
         <p>Controlla il link, oppure avvicina di nuovo il telefono al tag.</p>
         <template #actions>

@@ -12,9 +12,9 @@ const retry = () => router.replace(safeNext(route.query.next) ?? '/')
 </script>
 
 <template>
-  <div class="container narrow py-3">
+  <div class="container narrow app-shell">
     <AppHeader />
-    <main id="main" tabindex="-1">
+    <main id="main" tabindex="-1" class="app-main app-main-login">
       <!-- Page error (pattern 5.1): what failed + what to do + always a way out. -->
       <AppEmptyState icon="wifi-slash" title="Connessione non riuscita">
         <p>Controlla la connessione. Se continua, riprova tra poco.</p>

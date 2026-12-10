@@ -161,14 +161,22 @@ onMounted(load)
     </div>
   </AppCard>
 
-  <div v-else-if="closed && closed.status === 'approved'" class="page-stack" aria-live="polite">
-    <!-- The prize outlives its dialog: this trace stays after "Perfetto" (P-5, K-5). -->
-    <AppAlert v-if="redeemed > 0" type="prize" :title="`${redeemed > 1 ? `${redeemed} premi riscattati` : 'Premio riscattato'}${rewardName(closed) ? `: ${rewardName(closed)}` : ''}`">
-      Lo staff lo sa già: ti consegna il premio.
-    </AppAlert>
-    <AppAlert type="success" title="Richiesta approvata">
-      <span v-if="(closed.stampsAdded ?? 0) > 0" class="plus-line"><em>+{{ closed.stampsAdded }}</em> {{ closed.stampsAdded === 1 ? 'timbro' : 'timbri' }}</span>
-    </AppAlert>
+  <!-- From 992 (D38 b): card 512 on the left, outcome and code in a 360 column on the right. The outcome stays first in
+       the DOM (read before the card, R-5); below 992 `.request-side` is `display: contents` and nothing moves. -->
+  <div v-else-if="closed && closed.status === 'approved'" class="page-stack request-done" aria-live="polite">
+    <div class="request-side">
+      <!-- The prize outlives its dialog: this trace stays after "Perfetto" (P-5, K-5). -->
+      <AppAlert v-if="redeemed > 0" type="prize" :title="`${redeemed > 1 ? `${redeemed} premi riscattati` : 'Premio riscattato'}${rewardName(closed) ? `: ${rewardName(closed)}` : ''}`">
+        Lo staff lo sa già: ti consegna il premio.
+      </AppAlert>
+      <AppAlert type="success" title="Richiesta approvata">
+        <span v-if="(closed.stampsAdded ?? 0) > 0" class="plus-line"><em>+{{ closed.stampsAdded }}</em> {{ closed.stampsAdded === 1 ? 'timbro' : 'timbri' }}</span>
+      </AppAlert>
+      <!-- Desktop only (display: none below 992): the same code the card shows on the phone and the tablet. -->
+      <AppCard class="request-code-side">
+        <p class="code-line mt-0">Codice card: <CodeText :code="closed.publicCode" /></p>
+      </AppCard>
+    </div>
     <StampCard
       :count="closed.stampsCount"
       :required="closed.stampsRequired"
@@ -181,7 +189,7 @@ onMounted(load)
           Il prossimo timbro dà il premio.
         </AppAlert>
       </div>
-      <p class="code-line">Codice card: <CodeText :code="closed.publicCode" /></p>
+      <p class="code-line request-code-in">Codice card: <CodeText :code="closed.publicCode" /></p>
     </StampCard>
     <RewardDialog v-if="rewardOpen" :reward="rewardName(closed)" :count="redeemed || 1" :venue-name="closed.venueName" @close="closeReward" />
   </div>

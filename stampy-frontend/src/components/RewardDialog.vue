@@ -1,9 +1,17 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 
-defineProps<{ reward: string; count: number; venueName?: string }>()
+const props = defineProps<{ reward: string; count: number; venueName?: string }>()
 const emit = defineEmits<{ close: [] }>()
+
+// F13-3 (owner, 2026-12-04): the prize said "premio" three times (chip, "PREMIO!", note). Now the title names the prize
+// ("Caffè gratis Sbloccato!"), the chip carries the venue and the note stays the only line that says "premio".
+const title = computed(() => {
+  const many = props.count > 1
+  if (!props.reward) return many ? `${props.count} premi Sbloccati!` : 'Premio Sbloccato!'
+  return many ? `${props.count} × ${props.reward} Sbloccati!` : `${props.reward} Sbloccato!`
+})
 
 // Native <dialog>: showModal() gives the focus trap, the inert background, Esc and focus return for free. It stays
 // until the customer closes it (no backdrop click, no timeout). The prize is already redeemed in the backend when this
@@ -38,11 +46,9 @@ onMounted(() => {
       <div class="conf" aria-hidden="true">
         <i v-for="(c, i) in confetti" :key="i" :style="{ left: c.left, top: c.top, background: c.color, '--d': c.delay }" />
       </div>
-      <span class="reward-chip"><AppIcon name="seal-check-fill" :size="18" />{{ count > 1 ? `${count} premi riscattati` : 'Premio riscattato' }}</span>
-      <h2 id="reward-title" class="reward-title">PREMIO!</h2>
-      <p id="reward-text" class="reward-name">{{ reward }}</p>
-      <p v-if="venueName" class="reward-venue">{{ venueName }}</p>
-      <p class="reward-note">Lo staff lo sa già: ti consegna il premio.</p>
+      <p v-if="venueName" class="reward-chip"><AppIcon name="storefront" :size="18" /><span>{{ venueName }}</span></p>
+      <h2 id="reward-title" class="reward-title">{{ title }}</h2>
+      <p id="reward-text" class="reward-note">Lo staff lo sa già: ti consegna il premio.</p>
       <form method="dialog">
         <button ref="button" class="btn reward-close">Perfetto</button>
       </form>

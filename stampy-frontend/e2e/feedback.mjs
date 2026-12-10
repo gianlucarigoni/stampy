@@ -150,7 +150,7 @@ try {
   await rp.getByRole('dialog').waitFor({ timeout: 8000 }) // picked up by the 2 s polling
   const dlg = rp.getByRole('dialog')
   const dlgText = await dlg.innerText()
-  check('dialog names the real reward and says "riscattato"', /Caffè E2E/.test(dlgText) && /riscattato/i.test(dlgText), dlgText)
+  check('dialog names the real reward and says "Sbloccato"', /Caffè E2E Sbloccato!/.test(dlgText), dlgText)
   check('dialog: "mostra questa schermata" is gone (D12)', !/mostra questa schermata/i.test(dlgText), dlgText)
   check('dialog is labelled', (await dlg.getAttribute('aria-labelledby')) === 'reward-title')
   check('focus starts on "Perfetto"', await rp.evaluate(() => document.activeElement?.textContent?.trim() === 'Perfetto'))
@@ -197,7 +197,7 @@ try {
   await rm.getByText('Premio disponibile').waitFor()
   await staffCall(cReqRm, 'confirm', { stamps: 3 }) // reward + 2 stamps
   await rm.getByRole('dialog').waitFor({ timeout: 8000 })
-  check('no confetti, same prize block', (await rm.locator('.conf').evaluate((e) => getComputedStyle(e).display)) === 'none' && /PREMIO/.test(await rm.getByRole('dialog').innerText()))
+  check('no confetti, same prize block', (await rm.locator('.conf').evaluate((e) => getComputedStyle(e).display)) === 'none' && /Caffè E2E Sbloccato!/.test(await rm.getByRole('dialog').innerText()))
   check('stamps are "new" but do not move (animation none)', (await rm.locator('.stamp-mark.is-fresh .stamp-body').first().evaluate((e) => getComputedStyle(e).animationName)) === 'none')
   check('no horizontal overflow (reduced motion)', !(await overflow(rm)))
 } catch (e) {
