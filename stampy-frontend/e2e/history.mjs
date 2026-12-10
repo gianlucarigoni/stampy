@@ -9,7 +9,8 @@
 // F25: «Gestita da me» switch, staff only, only with more than one member (B50 memberCount): handledByMe=true in the
 //   request, chip, URL, "Filtri · N", reset on a venue change; never for the owner or the customer. F34: Dal/Al have
 //   aria-describedby only while the Periodo message exists.
-// F13-4: from 768 the filters are a 6-track grid (row 1 Esito · Locale / «Gestita da me», row 2 Timbri · Periodo), a panel
+// F13-4: from 768 the filters are two rows whose fields share the whole width (no holes: Esito · Locale / «Gestita da me»,
+//   then Timbri · Periodo), «Min»/«Max»/«Dal»/«Al» inside the fields, dates only from our calendar (no typing); a panel
 //   behind «Filtri» on the tablet and a bar always there from 992 (chips under it, fields 48 with a precise pointer);
 //   chevron only on customer rows (F40 (2)); hover surface-2 on customer rows only with a precise pointer (F39-8); the card
 //   code never wraps at 360 (F25); Back from a row past the first page reloads those pages and focuses the row (F40 (1)).
@@ -20,6 +21,27 @@ let browser
 // Esito is an AppSelect: `statusVal` is the label on its button ("Tutti", "Approvate", …); `pick` opens it and clicks an option.
 const statusVal = (p) => p.locator('#h-status .app-select-value').innerText()
 const pick = async (p, name) => { await p.locator('#h-status').click(); await p.locator('#h-status-list [role=option]', { hasText: new RegExp(`^\\s*${name}\\s*$`) }).click() }
+// Dal / Al are our own calendar (F13-4): the value is on the field button as data-value (YYYY-MM-DD); there is no typing.
+const dateVal = (p, id) => p.locator(`#${id}`).getAttribute('data-value')
+const cal = (p, id) => p.locator(`#${id}-dialog`)
+const dayIn = (p, id, ymd) => cal(p, id).locator(`[data-day="${ymd}"]`)
+/** Opens the calendar of `id` and walks to the month of `ymd` (the calendar stays open). */
+async function showMonth(p, id, ymd) {
+  if (!(await cal(p, id).isVisible())) await p.locator(`#${id}`).click()
+  for (let n = 0; n < 400 && (await dayIn(p, id, ymd).count()) === 0; n++) {
+    const first = await cal(p, id).locator('[data-day]').first().getAttribute('data-day')
+    await cal(p, id).getByRole('button', { name: ymd < first ? 'Mese precedente' : 'Mese successivo' }).click()
+  }
+}
+/** Picks a day in the calendar; '' = «Cancella». */
+async function setDate(p, id, ymd) {
+  if (ymd === '') {
+    await p.locator(`#${id}`).click()
+    return cal(p, id).getByRole('button', { name: 'Cancella' }).click()
+  }
+  await showMonth(p, id, ymd)
+  await dayIn(p, id, ymd).click()
+}
 const overflow = (p) => p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
 try {
   const fx = createFixtures(3)
@@ -183,29 +205,30 @@ try {
   check('none pressed at first', (await staff.locator('.hist-preset[aria-pressed=true]').count()) === 0)
   histReqs.length = 0
   await pre('Oggi').click(); await settle()
-  check('"Oggi" → Dal = Al = today (local day); URL and fields', query() === `?from=${d0}&to=${d0}` && (await staff.locator('#h-from').inputValue()) === d0 && (await staff.locator('#h-to').inputValue()) === d0, query())
+  check('"Oggi" → Dal = Al = today (local day); URL and fields', query() === `?from=${d0}&to=${d0}` && (await dateVal(staff, 'h-from')) === d0 && (await dateVal(staff, 'h-to')) === d0, query())
   const presetReq = histReqs.at(-1)
   check('"Oggi" is pressed: bold, not underlined, and shows a check icon', (await pre('Oggi').getAttribute('aria-pressed')) === 'true' && (await pre('Oggi').locator('svg').count()) === 1 && (await pre('Oggi').evaluate((e) => getComputedStyle(e).textDecorationLine)) === 'none')
   await reset.click(); await settle()
-  await staff.locator('#h-from').fill(d0); await staff.locator('#h-to').fill(d0); await settle()
-  check('the request sent by the preset is IDENTICAL to typing the same two dates', histReqs.at(-1) === presetReq, `${presetReq}\n${histReqs.at(-1)}`)
+  await setDate(staff, 'h-from', d0); await setDate(staff, 'h-to', d0); await settle()
+  check('the request sent by the preset is IDENTICAL to choosing the same two dates in the calendar', histReqs.at(-1) === presetReq, `${presetReq}\n${histReqs.at(-1)}`)
   await reset.click(); await settle()
   await pre('Ultimi 7 giorni').click(); await settle()
   check('"Ultimi 7 giorni" → from = today - 6, to = today', query() === `?from=${d6}&to=${d0}`, query())
   check('only that preset is pressed', (await pre('Ultimi 7 giorni').getAttribute('aria-pressed')) === 'true' && (await pre('Oggi').getAttribute('aria-pressed')) === 'false')
-  await staff.locator('#h-from').fill(await ymd(-5)); await settle()
-  check('editing a date by hand switches the preset off', (await staff.locator('.hist-preset[aria-pressed=true]').count()) === 0)
+  await setDate(staff, 'h-from', await ymd(-5)); await settle()
+  check('choosing another date switches the preset off', (await staff.locator('.hist-preset[aria-pressed=true]').count()) === 0)
   await pre('Questo mese').click(); await settle()
   check('"Questo mese" → first of the month .. today', query() === `?from=${monthStart}&to=${d0}`, query())
   await pre('Questo mese').click(); await settle()
-  check('tapping the pressed preset again clears the period', query() === '' && (await staff.locator('#h-from').inputValue()) === '')
-  await staff.locator('#h-to').fill(await ymd(1)); await settle()
+  check('tapping the pressed preset again clears the period', query() === '' && (await dateVal(staff, 'h-from')) === '')
+  await staff.goto(`${APP}/staff/${V}/history?to=${await ymd(1)}`) // a future date can only come from the URL now
+  await staff.locator('#h-period-msg').waitFor()
   check('error state of a period is unchanged (future date → message)', (await staff.locator('#h-period-msg').innerText()).includes('Le date nel futuro non sono ammesse.'))
   await pre('Oggi').click(); await settle()
   check('a preset fixes the error', (await staff.locator('#h-period-msg').count()) === 0 && query() === `?from=${d0}&to=${d0}`, query())
-  check('date inputs stay native <input type=date>; color-scheme follows the theme', (await staff.locator('#h-from').getAttribute('type')) === 'date' && (await staff.evaluate(() => getComputedStyle(document.documentElement).colorScheme)) !== 'normal')
+  check('no native date input: Dal/Al are buttons that open our calendar', (await staff.locator('input[type=date]').count()) === 0 && (await staff.locator('#h-from').getAttribute('aria-haspopup')) === 'dialog')
   const scheme = (t) => staff.evaluate((th) => { document.documentElement.setAttribute('data-bs-theme', th); return getComputedStyle(document.documentElement).colorScheme }, t)
-  check('color-scheme: light in the light theme, dark in the dark theme (native date picker follows)', (await scheme('dark')) === 'dark' && (await scheme('light')) === 'light')
+  check('color-scheme: light in the light theme, dark in the dark theme', (await scheme('dark')) === 'dark' && (await scheme('light')) === 'light')
   await reset.click(); await settle()
 
   section('Staff: invalid filters (error next to the field)')
@@ -223,14 +246,40 @@ try {
   const day = (o) => staff.evaluate((d) => { const t = new Date(Date.now() + d * 864e5); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}` }, o)
   const [yest, today, tom] = [await day(-1), await day(0), await day(1)]
   await reset.click(); await settle()
-  check('both dates max = today; "Al" min follows "Dal"', (await staff.locator('#h-from').getAttribute('max')) === today && (await staff.locator('#h-to').getAttribute('min')) === null)
+  const isOff = async (id, ymd) => { await showMonth(staff, id, ymd); return (await dayIn(staff, id, ymd).getAttribute('aria-disabled')) === 'true' }
+  await staff.locator('#h-from').click()
+  check('calendar: a modal dialog named after the field, the focus on today, "Mese successivo" off', (await cal(staff, 'h-from').isVisible()) && /Dal/.test(await cal(staff, 'h-from').getAttribute('aria-label')) && (await staff.evaluate(() => document.activeElement?.getAttribute('data-day'))) === today && (await cal(staff, 'h-from').getByRole('button', { name: 'Mese successivo' }).getAttribute('aria-disabled')) === 'true')
+  const dayBox = await dayIn(staff, 'h-from', today).boundingBox()
+  check('calendar at 360: days >= 40 px, arrows >= 44 px, inside the screen', dayBox.height >= 44 && dayBox.width >= 40 && (await cal(staff, 'h-from').getByRole('button', { name: 'Mese precedente' }).boundingBox()).height >= 44 && (await cal(staff, 'h-from').boundingBox()).width <= 360, JSON.stringify(dayBox))
+  const focused = () => staff.evaluate(() => document.activeElement?.getAttribute('data-day'))
+  await staff.keyboard.press('ArrowLeft')
+  check('keyboard: ArrowLeft → yesterday', (await focused()) === yest, await focused())
+  await staff.keyboard.press('ArrowUp')
+  check('keyboard: ArrowUp → a week before', (await focused()) === (await day(-8)), await focused())
+  await staff.keyboard.press('PageUp')
+  check('keyboard: PageUp → previous month', (await focused()).slice(0, 7) < (await day(-8)).slice(0, 7), await focused())
+  await staff.keyboard.press('Escape')
+  check('Esc closes without choosing and gives the focus back to the field', !(await cal(staff, 'h-from').isVisible()) && (await dateVal(staff, 'h-from')) === '' && (await staff.evaluate(() => document.activeElement?.id)) === 'h-from' && query() === '')
+  check('a future day cannot be chosen', await isOff('h-from', tom))
+  await dayIn(staff, 'h-from', tom).click({ force: true })
+  check('… a tap on it does nothing', (await cal(staff, 'h-from').isVisible()) && (await dateVal(staff, 'h-from')) === '')
+  await staff.keyboard.press('Escape')
+  await setDate(staff, 'h-from', yest); await settle()
+  check('"Al": the days before "Dal" cannot be chosen', await isOff('h-to', await day(-2)))
+  await staff.keyboard.press('Escape')
+  await reset.click(); await settle()
+  await staff.goto(`${APP}/staff/${V}/history?to=${tom}`)
+  await staff.locator('#h-period-msg').waitFor()
+  await settle()
   histReqs.length = 0
-  await staff.locator('#h-to').fill(tom); await settle()
-  check('future date → error under Periodo, no request', (await staff.locator('#h-period-msg').innerText()).includes('Le date nel futuro non sono ammesse.') && histReqs.length === 0)
-  check('invalid date fields show no icon over the text (F32): no .app-field-icon, text not clipped', (await staff.locator('#h-to').evaluate((e) => e.parentElement.querySelector('.app-field-icon') === null && parseFloat(getComputedStyle(e).paddingRight) <= 10)))
-  await staff.locator('#h-from').fill(today); await staff.locator('#h-to').fill('2000-01-01'); await settle()
-  check('"Al" before "Dal" → error, no request', (await staff.locator('#h-period-msg').innerText()).includes('prima della data') && histReqs.length === 0)
-  await staff.locator('#h-from').fill(yest); await staff.locator('#h-to').fill(today); await settle()
+  check('future date in the URL → error under Periodo, no list', (await staff.locator('#h-period-msg').innerText()).includes('Le date nel futuro non sono ammesse.') && (await rowsEl().count()) === 0)
+  check('invalid date field: danger border and bar, no icon over the text (F32)', (await staff.locator('#h-to').evaluate((e) => e.classList.contains('is-invalid') && getComputedStyle(e).boxShadow !== 'none')))
+  await staff.goto(`${APP}/staff/${V}/history?from=${today}&to=2000-01-01`)
+  await staff.locator('#h-period-msg').waitFor()
+  await settle()
+  histReqs.length = 0
+  check('"Al" before "Dal" → error, no list', (await staff.locator('#h-period-msg').innerText()).includes('prima della data') && (await rowsEl().count()) === 0)
+  await setDate(staff, 'h-to', ''); await setDate(staff, 'h-from', yest); await setDate(staff, 'h-to', today); await settle()
   check('valid range → error gone, "to" sent as the local end of day', (await staff.locator('#h-period-msg').count()) === 0 && query() === `?from=${yest}&to=${today}` && /to=/.test(histReqs.at(-1) ?? ''), histReqs.at(-1))
   check('chips "Dal …" and "Al …"', (await staff.locator('.hist-chip', { hasText: /^Dal / }).count()) === 1 && (await staff.locator('.hist-chip', { hasText: /^Al / }).count()) === 1)
   await reset.click(); await settle()
@@ -354,9 +403,10 @@ try {
   await staff.getByRole('button', { name: /^Filtri/ }).click()
   const descOf = () => Promise.all(['#h-from', '#h-to'].map((q) => staff.locator(q).getAttribute('aria-describedby')))
   check('no Periodo message → Dal and Al have no aria-describedby', (await descOf()).every((d) => d === null) && (await staff.locator('#h-period-msg').count()) === 0, (await descOf()).join(' '))
-  await staff.locator('#h-to').fill(await day(1)); await settle()
+  await staff.goto(`${APP}/staff/${V}/history?to=${await day(1)}`)
+  await staff.locator('#h-period-msg').waitFor()
   check('future date → both point to #h-period-msg, which exists', (await descOf()).every((d) => d === 'h-period-msg') && (await staff.locator('#h-period-msg').count()) === 1, (await descOf()).join(' '))
-  await staff.locator('#h-to').fill(''); await settle()
+  await setDate(staff, 'h-to', ''); await settle()
   check('message gone → aria-describedby gone again', (await descOf()).every((d) => d === null), (await descOf()).join(' '))
 
   section('F25: «Gestita da me» (staff, venue with 2 members)')
@@ -375,7 +425,7 @@ try {
   const swRow = staff.locator('#h-panel .app-switch')
   check('switch present: a checkbox with role=switch, labelled «Gestita da me», off', (await sw.count()) === 1 && (await sw.evaluate((e) => e.tagName === 'INPUT' && e.type === 'checkbox')) && !(await sw.isChecked()))
   check('the whole row is the target: >= 44 px tall, as wide as the panel row', (await swRow.boundingBox()).height >= 44 && Math.abs((await sw.boundingBox()).width - (await swRow.boundingBox()).width) < 1, JSON.stringify(await swRow.boundingBox()))
-  check('placed right after Esito, before Periodo', await staff.evaluate(() => { const kids = [...document.querySelector('#h-panel').children]; const i = kids.findIndex((k) => k.querySelector?.('#h-status') || k.id === 'h-status'); return kids[i + 1]?.classList.contains('app-switch') }))
+  check('placed right after Esito, before Periodo', await staff.evaluate(() => document.querySelector('#h-status').closest('.app-select').nextElementSibling?.classList.contains('app-switch')))
   check('off: the first request has no handledByMe', histReqs.length >= 1 && histReqs.every((u) => !/handledByMe/.test(u)), histReqs.join(' '))
   check('total without the switch = every request of the venue', (await staff.locator('.hist-count').innerText()) === `${allTotal()} richieste`, await staff.locator('.hist-count').innerText())
   histReqs.length = 0
@@ -701,18 +751,17 @@ try {
         await tg.click()
       }
       await p.locator('#h-mine').waitFor({ state: 'attached' })
-      const rel = async (sel) => { const [b, panel] = await Promise.all([box(p, sel), box(p, '#h-panel')]); return { ...b, y: b.y - panel.y } }
-      const fromBefore = await rel('#h-from')
       const barBefore = (await box(p, '#h-panel')).y
+      const [st0, mine0, fr0, to0] = await Promise.all(['#h-status', '#h-panel .app-switch', '#h-from', '#h-to'].map((s) => box(p, s)))
+      check(`${tag}: no holes with «Tutti»: Dal/Al take the whole second row, as wide as Esito + switch`, near1(fr0.x, st0.x) && near1(to0.x + to0.width, mine0.x + mine0.width) && near1(fr0.width, to0.width), JSON.stringify([st0, mine0, fr0, to0]))
       await pick(p, 'Approvate')
       await p.locator('#h-mine').check()
       await p.waitForTimeout(700)
+      if (bar) check(`${tag}: the bar does not move when filters (and «Azzera») appear`, near1((await box(p, '#h-panel')).y, barBefore), `${barBefore} → ${(await box(p, '#h-panel')).y}`)
       const [st, mine, mn, mx, fr, to] = await Promise.all(['#h-status', '#h-panel .app-switch', '#h-min', '#h-max', '#h-from', '#h-to'].map((s) => box(p, s)))
-      check(`${tag}: row 1 = Esito · «Gestita da me» right beside it, centres on one line`, mine.x > st.x + st.width && near1(mine.y + mine.height / 2, st.y + st.height / 2), JSON.stringify([st, mine]))
-      check(`${tag}: row 2 = Timbri under Esito, Periodo under «Gestita da me»; Min/Max/Dal/Al on one line`, near1(mn.x, st.x) && near1(fr.x, mine.x) && mn.y > st.y + st.height && [mx, fr, to].every((b) => near1(b.y, mn.y)) && near1(mx.x + mx.width, st.x + st.width), JSON.stringify([mn, mx, fr, to]))
-      const frRel = await rel('#h-from')
-      if (bar) check(`${tag}: the bar does not move when filters (and «Azzera») appear`, near1((await box(p, '#h-panel')).y, barBefore), `${barBefore} → ${(await box(p, '#h-panel')).y}; row ${JSON.stringify(await box(p, '.hist-bar-row'))}`)
-      check(`${tag}: Timbri appearing does not move Periodo (in the panel)`, near1(frRel.x, fromBefore.x) && near1(frRel.y, fromBefore.y), JSON.stringify([fromBefore, frRel]))
+      check(`${tag}: row 1 = Esito · «Gestita da me», centres on one line, same width`, mine.x > st.x + st.width && near1(mine.y + mine.height / 2, st.y + st.height / 2) && near1(mine.width, st.width), JSON.stringify([st, mine]))
+      check(`${tag}: row 2 = Min · Max · Dal · Al on one line, from edge to edge`, near1(mn.x, st.x) && mn.y > st.y + st.height && [mx, fr, to].every((b) => near1(b.y, mn.y)) && near1(to.x + to.width, mine.x + mine.width) && mn.x < mx.x && mx.x < fr.x && fr.x < to.x, JSON.stringify([mn, mx, fr, to]))
+      check(`${tag}: «Min»/«Max» inside their fields and still there once filled`, await (async () => { await p.locator('#h-min').fill('1'); const l = await box(p, '#h-panel label[for="h-min"]'); const f = await box(p, '#h-min'); return l.x >= f.x && l.x + l.width < f.x + f.width && l.y >= f.y && l.y + l.height <= f.y + f.height })())
       const fieldH = coarse || w < 992 ? 52 : 48
       check(`${tag}: fields ${fieldH} px (D43: 48 only with a precise pointer from 992)`, [st, mn, fr].every((b) => near1(b.height, fieldH)), JSON.stringify([st.height, mn.height, fr.height]))
       check(`${tag}: chips ${bar ? 'under the bar' : 'above the panel'}`, await p.evaluate((under) => { const panel = document.getElementById('h-panel').getBoundingClientRect(); const chips = document.querySelector('.hist-chips').getBoundingClientRect(); return under ? chips.top >= panel.bottom : chips.bottom <= panel.top }, bar))
@@ -725,6 +774,14 @@ try {
       }
       await ctx.close()
     }
+  }
+  {
+    const p = await pageFor(browser, owner.token, { width: 1024, height: 768 })
+    await p.goto(`${APP}/staff/${V}/history`)
+    await p.locator('li[data-row]').first().waitFor()
+    const [st, fr, to] = await Promise.all(['#h-status', '#h-from', '#h-to'].map((s) => box(p, s)))
+    check('owner 1024 (nothing beside Esito): Esito takes the whole row', near1(st.x, fr.x) && near1(st.x + st.width, to.x + to.width), JSON.stringify([st, fr, to]))
+    await p.context().close()
   }
   for (const [w, h, coarse] of [[768, 1024], [1440, 900], [1180, 820, true]]) {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: !!coarse })

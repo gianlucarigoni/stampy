@@ -22,6 +22,8 @@ const props = defineProps<{
   code?: boolean
   /** Do not reserve the message row (fields without hint, in a tight row). */
   noReserve?: boolean
+  /** The label sits inside the field, before the value («Min 3»): it stays after typing, unlike a placeholder (F13-4). */
+  inline?: boolean
   id?: string
 }>()
 const model = defineModel<string>({ default: '' })
@@ -38,9 +40,10 @@ defineExpose({ focus: () => input.value?.focus(), el: input })
 
 <template>
   <div class="app-field">
-    <label :for="inputId" class="form-label">{{ label }}</label>
-    <!-- A date input has its own picker icon: the invalid icon would cover the text, so it is left out there (danger border, bar and message below still say it). -->
-    <div class="app-field-control" :class="{ 'is-invalid-field': isInvalid, 'is-date': $attrs.type === 'date' }">
+    <label v-if="!inline" :for="inputId" class="form-label">{{ label }}</label>
+    <!-- Inline label: the field is too narrow for the invalid icon too (danger border, bar and the message below still say it). -->
+    <div class="app-field-control" :class="{ 'is-invalid-field': isInvalid, 'is-inline': inline }">
+      <label v-if="inline" :for="inputId" class="app-field-inline">{{ label }}</label>
       <input
         v-bind="$attrs"
         :id="inputId"
@@ -52,7 +55,7 @@ defineExpose({ focus: () => input.value?.focus(), el: input })
         :aria-invalid="isInvalid ? 'true' : undefined"
         :aria-describedby="hasMessage ? messageId : ($attrs['aria-describedby'] as string | undefined)"
       />
-      <AppIcon v-if="isInvalid && $attrs.type !== 'date'" name="warning-circle-fill" :size="22" class="app-field-icon" />
+      <AppIcon v-if="isInvalid && !inline" name="warning-circle-fill" :size="22" class="app-field-icon" />
     </div>
     <div :id="messageId" class="app-field-msg" :class="{ 'is-reserved': !noReserve, 'is-error': !!error }">
       <template v-if="error">

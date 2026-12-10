@@ -5,6 +5,7 @@ import { ApiError } from '@/api/client'
 import type { HistoryFilters, HistoryItem, HistoryPage, RequestStatus } from '@/api/endpoints'
 import AppAlert from '@/components/ui/AppAlert.vue'
 import AppButton from '@/components/ui/AppButton.vue'
+import AppDatePicker from '@/components/ui/AppDatePicker.vue'
 import AppEmptyState from '@/components/ui/AppEmptyState.vue'
 import AppField from '@/components/ui/AppField.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
@@ -542,49 +543,53 @@ const showVenueFilter = computed(() => props.audience === 'customer' && venues.v
     </li>
   </ul>
 
-  <!-- Phone and tablet: a panel behind «Filtri»; from 992 a bar that is always there. From 768 the fields sit on a grid
-       (Esito and Locale / «Gestita da me» on the first row, Timbri under Esito and Periodo beside it on the second). -->
+  <!-- Phone and tablet: a panel behind «Filtri»; from 992 a bar that is always there. From 768 two rows whose fields
+       share the whole width, whatever is there: Esito and Locale / «Gestita da me», then Timbri and Periodo. -->
   <form v-show="open || desktop" id="h-panel" class="card card-body hist-panel" aria-label="Filtri" novalidate @submit.prevent>
-    <AppSelect v-model="form.status" id="h-status" class="hist-f-status" label="Esito" :options="statusOptions" />
-    <AppSelect v-if="showVenueFilter" v-model="form.venueId" id="h-venue" class="hist-f-side" label="Locale" :options="venueOptions" />
-    <AppSwitch v-if="showHandledByMe" v-model="handledByMe" id="h-mine" class="hist-f-side" :label="HANDLED_BY_ME_TEXT" />
-    <fieldset v-if="statusHasStamps(form.status)" class="hist-f-stamps">
-      <legend class="form-label">Timbri</legend>
-      <div class="hist-pair">
-        <AppField v-model="form.minStamps" id="h-min" label="Min" no-reserve type="text" inputmode="numeric" autocomplete="off" :invalid="errors.minStamps" :aria-describedby="errors.stamps ? 'h-stamps-msg' : undefined" />
-        <AppField v-model="form.maxStamps" id="h-max" label="Max" no-reserve type="text" inputmode="numeric" autocomplete="off" :invalid="errors.maxStamps" :aria-describedby="errors.stamps ? 'h-stamps-msg' : undefined" />
-      </div>
-      <div v-if="errors.stamps" id="h-stamps-msg" class="app-field-msg is-error">
-        <AppIcon name="warning-circle-fill" :size="18" />
-        <span role="alert">{{ errors.stamps }}</span>
-      </div>
-    </fieldset>
-    <fieldset class="hist-f-period">
-      <legend class="form-label">Periodo</legend>
-      <div class="hist-pair">
-        <AppField v-model="form.from" id="h-from" label="Dal" no-reserve type="date" :max="today" :invalid="errors.from" :aria-describedby="errors.period ? 'h-period-msg' : undefined" />
-        <AppField v-model="form.to" id="h-to" label="Al" no-reserve type="date" :min="form.from || undefined" :max="today" :invalid="errors.to" :aria-describedby="errors.period ? 'h-period-msg' : undefined" />
-      </div>
-      <div v-if="errors.period" id="h-period-msg" class="app-field-msg is-error">
-        <AppIcon name="warning-circle-fill" :size="18" />
-        <span role="alert">{{ errors.period }}</span>
-      </div>
-      <!-- Shortcuts for the two dates, not a filter of their own: text links, the matching one is bold with a check. -->
-      <div class="hist-presets" role="group" aria-label="Scorciatoie per il periodo">
-        <AppButton
-          v-for="p in presets"
-          :key="p.id"
-          variant="link"
-          class="hist-preset"
-          :block="false"
-          :icon="p.active ? 'check' : undefined"
-          :aria-pressed="p.active"
-          @click="applyPreset(p)"
-        >
-          {{ p.label }}
-        </AppButton>
-      </div>
-    </fieldset>
+    <div class="hist-frow">
+      <AppSelect v-model="form.status" id="h-status" class="hist-f-status" label="Esito" :options="statusOptions" />
+      <AppSelect v-if="showVenueFilter" v-model="form.venueId" id="h-venue" class="hist-f-side" label="Locale" :options="venueOptions" />
+      <AppSwitch v-if="showHandledByMe" v-model="handledByMe" id="h-mine" class="hist-f-side" :label="HANDLED_BY_ME_TEXT" />
+    </div>
+    <div class="hist-frow">
+      <fieldset v-if="statusHasStamps(form.status)" class="hist-f-stamps">
+        <legend class="form-label">Timbri</legend>
+        <div class="hist-pair">
+          <AppField v-model="form.minStamps" id="h-min" label="Min" inline no-reserve type="text" inputmode="numeric" autocomplete="off" :invalid="errors.minStamps" :aria-describedby="errors.stamps ? 'h-stamps-msg' : undefined" />
+          <AppField v-model="form.maxStamps" id="h-max" label="Max" inline no-reserve type="text" inputmode="numeric" autocomplete="off" :invalid="errors.maxStamps" :aria-describedby="errors.stamps ? 'h-stamps-msg' : undefined" />
+        </div>
+        <div v-if="errors.stamps" id="h-stamps-msg" class="app-field-msg is-error">
+          <AppIcon name="warning-circle-fill" :size="18" />
+          <span role="alert">{{ errors.stamps }}</span>
+        </div>
+      </fieldset>
+      <fieldset class="hist-f-period">
+        <legend class="form-label">Periodo</legend>
+        <div class="hist-pair">
+          <AppDatePicker v-model="form.from" id="h-from" label="Dal" :max="form.to || today" :invalid="errors.from" :describedby="errors.period ? 'h-period-msg' : undefined" />
+          <AppDatePicker v-model="form.to" id="h-to" label="Al" :min="form.from || undefined" :max="today" :invalid="errors.to" :describedby="errors.period ? 'h-period-msg' : undefined" />
+        </div>
+        <div v-if="errors.period" id="h-period-msg" class="app-field-msg is-error">
+          <AppIcon name="warning-circle-fill" :size="18" />
+          <span role="alert">{{ errors.period }}</span>
+        </div>
+        <!-- Shortcuts for the two dates, not a filter of their own: text links, the matching one is bold with a check. -->
+        <div class="hist-presets" role="group" aria-label="Scorciatoie per il periodo">
+          <AppButton
+            v-for="p in presets"
+            :key="p.id"
+            variant="link"
+            class="hist-preset"
+            :block="false"
+            :icon="p.active ? 'check' : undefined"
+            :aria-pressed="p.active"
+            @click="applyPreset(p)"
+          >
+            {{ p.label }}
+          </AppButton>
+        </div>
+      </fieldset>
+    </div>
   </form>
   <ul v-if="chips.length > 0 && desktop" class="hist-chips" aria-label="Filtri attivi">
     <li v-for="c in chips" :key="c.id" class="hist-chip" :class="{ 'is-prize': c.prize }">
