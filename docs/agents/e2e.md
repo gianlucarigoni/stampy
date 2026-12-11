@@ -4,10 +4,14 @@ Riferimento da leggere quando tocchi il frontend o lanci gli e2e.
 
 ## Come si lanciano
 
-Da `stampy-frontend/`, con `E2E_APP_URL` impostato alla porta del **tuo** frontend (la leggi da `stampy-frontend/.env.local`):
+Da un worktree **imposta sempre `E2E_APP_URL`** alla porta del **tuo** frontend (`WEB_PORT` in `stampy-frontend/.env.local`).
+Vale per `npm run e2e`, per un singolo script e per gli script usa e getta che importano `e2e/lib.mjs`: senza, il default è
+`http://localhost:5173`, che non è il tuo frontend, mentre le fixture vengono comunque scritte nel database del tuo worktree.
+
+Da `stampy-frontend/`:
 
 ```bash
-E2E_APP_URL=http://localhost:<porta frontend> npm run e2e
+E2E_APP_URL=http://localhost:<WEB_PORT> npm run e2e
 ```
 
 ### Prima di lanciarli
