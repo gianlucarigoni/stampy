@@ -142,6 +142,9 @@ button.venue-chip[aria-expanded="true"] {
   font-family: "Figtree", system-ui, sans-serif;
   font-weight: 600;
 }
+.venue-menu .app-icon {
+  flex: none; /* a long venue name must not shrink the icon (C41) */
+}
 @media (min-width: 48em) {
   .venue-switcher {
     position: relative;
