@@ -2,8 +2,8 @@
 // Header (21 §4.9): 56 px, wordmark placeholder (name = $product-name / --app-product-name, D5) and the controls.
 // `centered`: three equal columns (start slot | wordmark | default slot), so the wordmark stays in the middle whether
 // or not the start slot has content. Without it: wordmark left, slot right.
-// `chip` slot (staff area, P6): the active venue chip, next to the wordmark; the middle column then takes the free
-// width (`minmax(0, 1fr)`) so a long venue name is truncated by the chip instead of pushing the controls out.
+// `chip` slot (staff area, P6): the active venue chip. On the phone it has its own row under the wordmark, as wide as
+// the header (F51); from 48em it sits next to the wordmark.
 // `home`: the wordmark is a link there (signed-in pages); without it, plain text.
 // `wide` (tablet/desktop, D34, from 48em): one row, the caller puts everything in the default slot (back, wordmark or
 // venue chip, the header links). Inside `.app-shell` the header becomes the 64 px sticky bar (styles/components.scss).
@@ -26,13 +26,11 @@ function skipToMain() {
     <slot name="chip" />
     <slot />
   </header>
-  <header v-else class="app-header" :class="[centered ? 'app-header-centered' : 'app-header-split', { 'app-header-title': $slots.chip }]">
+  <header v-else class="app-header" :class="centered ? 'app-header-centered' : 'app-header-split'">
     <div v-if="centered" class="d-flex justify-content-start"><slot name="start" /></div>
-    <div class="app-header-brand">
-      <component :is="home ? RouterLink : 'span'" class="wordmark" :to="home">Stampy</component>
-      <slot name="chip" />
-    </div>
+    <component :is="home ? RouterLink : 'span'" class="wordmark" :to="home">Stampy</component>
     <div v-if="centered" class="d-flex justify-content-end"><slot /></div>
     <slot v-else />
+    <div v-if="$slots.chip" class="app-header-chip"><slot name="chip" /></div>
   </header>
 </template>
