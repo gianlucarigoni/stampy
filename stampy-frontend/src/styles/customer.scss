@@ -301,21 +301,20 @@
 // --- Official Wallet badge ----------------------------------------------------------------------------------------------------
 .wallet-button {
   display: block;
-  width: fit-content;
-  max-width: 100%;
+  // F53: as wide as the column of the page's buttons, so it reads as one of them; the height follows the badge's ratio
+  // (>= 52 px from 332 px of column, scaled down as a whole when narrower). Capped at 64 px high (408×64) on wide
+  // screens; centred when the column is wider. Same rule on the visit page and on the Profile card.
+  width: 100%;
+  max-width: calc(64px * 319 / 50);
+  margin-inline: auto;
   img {
     display: block;
-    // 48 px high where it fits (306×48, F38), scaled down proportionally (never squashed) when narrower. The size does
-    // not depend on the SVG being loaded (F42): a fixed width and the badge's aspect ratio, so nothing jumps when it
-    // arrives and the room stays the same if it never does. Same size on phone, tablet and desktop, in both themes with nothing behind it (F48).
-    width: calc(48px * 319 / 50);
-    max-width: 100%;
+    // The room does not depend on the SVG being loaded (F42): column width and the badge's aspect ratio, so nothing
+    // jumps when it arrives and the room stays the same if it never does.
+    width: 100%;
     height: auto;
     aspect-ratio: 319 / 50;
   }
-}
-.wallet-button-center {
-  margin-inline: auto;
 }
 
 // --- Prize dialog (21 §4.6) ------------------------------------------------------------------------------------------------------
@@ -629,7 +628,9 @@
 // space stays, transparent. The focus ring is two-tone (white inside, blue outside), so it shows on any venue color.
 .brand-card-wallet {
   justify-content: center;
+  padding-inline: 0.5rem; // F53: with the link's own 8 px, the badge keeps Google's 48 px minimum height at 360
   .wallet-button {
+    max-width: calc(64px * 319 / 50 + 1rem); // the cap is on the badge, not on the clear space around it
     padding: 0.5rem;
     background: transparent;
     border-radius: 1.75rem;

@@ -129,7 +129,7 @@ function onTouchEnd(e: TouchEvent) {
         </div>
         <!-- The official button is a link (also for a card already saved: Google shows the existing one), on a light plate. -->
         <div class="brand-card-body brand-card-wallet">
-          <GoogleWalletButton :href="card.saveUrl" class="wallet-button-center" />
+          <GoogleWalletButton :href="card.saveUrl" />
         </div>
       </div>
     </div>
