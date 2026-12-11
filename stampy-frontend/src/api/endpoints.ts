@@ -170,6 +170,7 @@ export interface HistoryFilters {
   status?: RequestStatus
   reward?: true // B49: only requests with a reward (only `true` exists; with a status other than approved → 0 rows)
   handledByMe?: true // B50, staff route only: approved/rejected requests resolved by the logged-in user (only `true` exists)
+  operatorId?: string // B51, owner only: requests handled by that user; never together with `handledByMe` (400)
   minStamps?: number
   maxStamps?: number
   from?: string // ISO instant or YYYY-MM-DD
@@ -184,6 +185,18 @@ const queryString = (filters: HistoryFilters) => {
   for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== '') qs.set(key, String(value))
   return qs.size > 0 ? `?${qs}` : ''
 }
+
+/** B51: who approved or rejected at least one request of the venue, former members included. */
+export interface Operator {
+  userId: string
+  displayName: string | null
+  email: string | null // both `null` for an anonymised user
+  isMember: boolean
+}
+
+/** Owner only (staff get 403). */
+export const getOperators = (venueId: string) =>
+  api<{ operators: Operator[] }>(`/venues/${encodeURIComponent(venueId)}/operators`)
 
 /** Staff: every request of the venue. */
 export const getHistory = (venueId: string, filters: HistoryFilters) =>

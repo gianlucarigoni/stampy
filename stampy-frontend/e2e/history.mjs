@@ -7,6 +7,7 @@
 // F23: customer rows are links to /r/:id (state from=history): no "Richiedi di nuovo", no reward dialog, no current balance;
 //   "Indietro" = router.back() with the same filters and the focus on that row; staff rows are never links.
 // F50: approved and rejected staff rows open in place («Richiesta», «Gestita da»); pending and expired ones do not.
+// F26: «Gestita da» (owner only, at least 2 people): menu texts, chip, URL, venue change, fallbacks, loading and error.
 // F25: «Gestita da me» switch, staff only, only with more than one member (B50 memberCount): handledByMe=true in the
 //   request, chip, URL, "Filtri · N", reset on a venue change; never for the owner or the customer. F34: Dal/Al have
 //   aria-describedby only while the Periodo message exists.
@@ -821,8 +822,9 @@ try {
     const p = await pageFor(browser, owner.token, { width: 1024, height: 768 })
     await p.goto(`${APP}/staff/${V}/history`)
     await p.locator('li[data-row]').first().waitFor()
-    const [st, fr, to] = await Promise.all(['#h-status', '#h-from', '#h-to'].map((s) => box(p, s)))
-    check('owner 1024 (nothing beside Esito): Esito takes the whole row', near1(st.x, fr.x) && near1(st.x + st.width, to.x + to.width), JSON.stringify([st, fr, to]))
+    await p.locator('#h-operator').waitFor() // two people handled requests of V (F26)
+    const [st, op, fr, to] = await Promise.all(['#h-status', '#h-operator', '#h-from', '#h-to'].map((s) => box(p, s)))
+    check('owner 1024: row 1 = Esito · «Gestita da», same line and width, from edge to edge', near1(st.y, op.y) && near1(st.width, op.width) && near1(st.x, fr.x) && near1(op.x + op.width, to.x + to.width), JSON.stringify([st, op, fr, to]))
     await p.context().close()
   }
   for (const [w, h, coarse] of [[768, 1024], [1440, 900], [1180, 820, true]]) {
@@ -844,6 +846,93 @@ try {
     check(coarse ? `customer ${w} coarse: no hover on the row (touch)` : `customer ${w}: hover on a row = surface-2, pointer cursor (F39-8)`, coarse ? bg1 === bg0 : bg1 === surface2 && (await row.locator('a.hist-link').evaluate((e) => getComputedStyle(e).cursor)) === 'pointer', `${bg0} → ${bg1} (${surface2})`)
     check(`customer ${w}: no horizontal scroll`, !(await overflow(p)))
     await ctx.close()
+  }
+
+  section('F26: «Gestita da», owner only (B51)')
+  {
+    const V3 = createVenue('E2E Operatori')
+    const V4 = createVenue('E2E Uno solo')
+    const person = (tag, name, role, venues = [V3]) => {
+      const u = newUser(`op-${tag}`)
+      psql(`UPDATE users SET display_name=${name === null ? 'NULL' : `'${name}'`} WHERE id='${u.id}'`)
+      for (const v of role ? venues : []) psql(`INSERT INTO venue_members (user_id, venue_id, role) VALUES ('${u.id}','${v}','${role}')`)
+      return u
+    }
+    const boss = person('boss', 'Anna Titolare', 'owner', [V3, V4])
+    const twinA = person('twin-a', 'Mario Rossi', 'staff')
+    const twinB = person('twin-b', 'Mario Rossi', null) // former member
+    const noName = person('noname', null, 'staff')
+    const gone = person('gone', 'Da Rimuovere', null)
+    const long = person('long', 'Massimiliano Alessandro Quattrocchi Della Valle Superiore', 'staff')
+    const idle = person('idle', 'Mai Gestito', 'staff')
+    const email = (u) => psql(`SELECT email FROM users WHERE id='${u.id}'`)
+    const emails = { twinA: email(twinA), twinB: email(twinB), noName: email(noName) }
+    const guest = newUser('op-guest')
+    let ago = 1
+    for (const op of [boss, twinA, twinB, noName, gone, long]) seedRequests(V3, guest, op, [{ ago: `${ago++} hours`, status: 'approved', added: 1 }, ...(op === twinA ? [{ ago: '2 days', status: 'rejected' }] : [])])
+    seedRequests(V4, guest, boss, [{ ago: '1 hour', status: 'approved', added: 1 }])
+    psql(`UPDATE users SET email=NULL, display_name=NULL, anonymized_at=now() WHERE id='${gone.id}'`)
+
+    const p = await pageFor(browser, boss.token, { width: 1280, height: 800 })
+    const reqs = []
+    p.on('request', (r) => { if (r.url().includes('/requests/history')) reqs.push(r.url()) })
+    const rows = p.locator('li[data-row]')
+    const opts = () => p.locator('#h-operator-list [role=option]').allInnerTexts().then((a) => a.map((t) => t.trim()))
+    const choose = async (label) => { await p.locator('#h-operator').click(); await p.locator('#h-operator-list [role=option]', { hasText: label }).click(); await p.waitForTimeout(700) }
+    await p.goto(`${APP}/staff/${V3}/history`)
+    await p.locator('#h-operator').waitFor()
+    await rows.first().waitFor()
+    const labels = await opts()
+    const expected = ['Tutti', 'Anna Titolare', `Mario Rossi · ${emails.twinA}`, `Mario Rossi · ${emails.twinB} (ex)`, emails.noName, 'Utente rimosso', 'Massimiliano Alessandro Quattrocchi Della Valle Superiore (ex)'.replace(' (ex)', '')]
+    check('menu: Tutti + one per person who handled something; email only for shared or missing name; (ex); Utente rimosso', labels.length === expected.length && expected.every((l) => labels.includes(l)) && !labels.some((l) => l.includes('Mai Gestito')), JSON.stringify(labels))
+    check('no «Gestita da me» for the owner', (await p.locator('#h-mine').count()) === 0)
+    await choose(`Mario Rossi · ${emails.twinA}`)
+    check('choosing a person: operatorId in URL and query, 2 rows, chip with the same text', new URL(p.url()).searchParams.get('operatorId') === twinA.id && reqs.at(-1).includes(`operatorId=${twinA.id}`) && (await rows.count()) === 2 && (await p.locator('.hist-chip-text', { hasText: `Gestita da: Mario Rossi · ${emails.twinA}` }).count()) === 1, `${p.url()} ${await rows.count()}`)
+    await p.reload(); await rows.first().waitFor()
+    check('reload keeps the filter', (await rows.count()) === 2 && (await p.locator('#h-operator .app-select-value').innerText()).includes(emails.twinA))
+    await p.getByRole('button', { name: /^Rimuovi filtro: Gestita da/ }).click(); await p.waitForTimeout(700)
+    check('removing the chip: no operatorId, all 7 rows', !p.url().includes('operatorId') && (await rows.count()) === 7, `${p.url()} ${await rows.count()}`)
+    await choose('Anna Titolare')
+    await p.getByRole('button', { name: /^Locale attivo/ }).click()
+    await p.locator('#venue-menu').getByRole('link', { name: /E2E Uno solo/ }).click()
+    await p.waitForURL(`**/staff/${V4}/history`)
+    await rows.first().waitFor(); await p.waitForTimeout(700)
+    const [st, to] = await Promise.all([p.locator('#h-status').boundingBox(), p.locator('#h-to').boundingBox()])
+    check('venue change: filter gone; one person only → no field, Esito takes the whole row', !p.url().includes('operatorId') && (await p.locator('#h-operator, .hist-f-operator').count()) === 0 && Math.abs(st.x + st.width - to.x - to.width) <= 1)
+    await p.goto(`${APP}/staff/${V4}/history?operatorId=${boss.id}`); await rows.first().waitFor(); await p.waitForTimeout(700)
+    check('fewer than 2 people: operatorId leaves the URL, no chip', !p.url().includes('operatorId') && (await p.locator('.hist-chip').count()) === 0, p.url())
+    await p.goto(`${APP}/staff/${V3}/history?operatorId=${idle.id}&status=approved`); await rows.first().waitFor(); await p.waitForTimeout(700)
+    check('an operatorId nobody has (404): dropped quietly, the other filters stay', !p.url().includes('operatorId') && p.url().includes('status=approved') && (await rows.count()) === 6 && (await p.locator('.hist-error').count()) === 0, `${p.url()} ${await rows.count()}`)
+    reqs.length = 0
+    await p.goto(`${APP}/staff/${V3}/history?operatorId=${twinA.id}&handledByMe=true`); await rows.first().waitFor(); await p.waitForTimeout(700)
+    check('owner, operatorId + handledByMe in URL: only operatorId survives, never both in a request', !p.url().includes('handledByMe') && (await rows.count()) === 2 && reqs.every((u) => !(u.includes('operatorId') && u.includes('handledByMe'))), `${p.url()} ${reqs.join(' ')}`)
+
+    let fail = true
+    await p.route('**/operators', async (route) => { await new Promise((r) => setTimeout(r, 600)); return fail ? route.fulfill({ status: 500, body: '{}' }) : route.continue() })
+    await p.goto(`${APP}/staff/${V3}/history?operatorId=${twinA.id}`)
+    await p.getByText('Carico…').waitFor()
+    check('loading: «Gestita da» with «Carico…»', (await p.locator('.hist-f-operator .form-label').innerText()) === 'Gestita da')
+    await p.getByText('Elenco non disponibile.').waitFor(); await rows.first().waitFor()
+    check('list error: the history still filtered, chip «scelto»', (await rows.count()) === 2 && (await p.locator('.hist-chip-text', { hasText: 'Gestita da: scelto' }).count()) === 1)
+    fail = false
+    await p.locator('.hist-f-operator').getByRole('button', { name: 'Riprova' }).click()
+    await p.locator('#h-operator').waitFor()
+    check('«Riprova» brings the field, with the person selected', (await p.locator('#h-operator .app-select-value').innerText()).includes(emails.twinA))
+    await p.context().close()
+
+    const s2 = await pageFor(browser, twinA.token, { width: 390, height: 800 })
+    const sreqs = []
+    s2.on('request', (r) => { if (/\/api\/venues\/[^/]+\/operators$/.test(r.url())) sreqs.push(r.url()) })
+    await s2.goto(`${APP}/staff/${V3}/history?operatorId=${boss.id}`)
+    await s2.locator('li[data-row]').first().waitFor(); await s2.waitForTimeout(800)
+    check('staff with an operatorId in the URL: dropped, all rows, no «Non sei autorizzato», no field, no list request', !s2.url().includes('operatorId') && (await s2.locator('li[data-row]').count()) === 7 && (await s2.getByText('Non sei autorizzato').count()) === 0 && (await s2.locator('#h-operator').count()) === 0 && sreqs.length === 0, `${s2.url()} ${sreqs.length}`)
+    await s2.context().close()
+
+    const cu = await pageFor(browser, guest.token, { width: 390, height: 800 })
+    await cu.goto(`${APP}/history?operatorId=${boss.id}`)
+    await cu.locator('li[data-row]').first().waitFor()
+    check('customer: no «Gestita da», the parameter is ignored', (await cu.locator('#h-operator').count()) === 0 && (await cu.locator('.hist-chip').count()) === 0)
+    await cu.context().close()
   }
 
   section('Customer: empty state (no requests) and no overflow at 360 px')

@@ -13,6 +13,7 @@ import AppSelect from '@/components/ui/AppSelect.vue'
 import AppStatusChip from '@/components/ui/AppStatusChip.vue'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
 import { DESKTOP_UP, useMediaQuery } from '@/composables/useMediaQuery'
+import type { OperatorFilter } from '@/utils/operators'
 
 // One history screen for staff (a venue's requests) and customers (their own, all venues): the page that mounts it
 // only says where the rows come from. A 403 is reported, not rendered here (F12, D21, D22, D39).
@@ -31,8 +32,10 @@ const props = defineProps<{
    * `false` drops it from the URL.
    */
   handledByMeAllowed?: boolean
+  /** Staff only (F26): the owner's «Gestita da» filter. Never offered together with «Gestita da me». */
+  operatorFilter?: OperatorFilter
 }>()
-const emit = defineEmits<{ forbidden: [] }>()
+const emit = defineEmits<{ forbidden: []; retryOperators: [] }>()
 const route = useRoute()
 const router = useRouter()
 const ownRoute = route.name // the query string belongs to this route only
@@ -52,8 +55,8 @@ const STATUS_FILTER_TEXT: Record<Outcome, string> = {
 }
 
 // `handledByMe` is '' or 'true' (B50 accepts only `true`), like the other fields a string so the form and URL stay uniform.
-type Filters = { status: string; handledByMe: string; venueId: string; minStamps: string; maxStamps: string; from: string; to: string }
-const EMPTY: Filters = { status: '', handledByMe: '', venueId: '', minStamps: '', maxStamps: '', from: '', to: '' }
+type Filters = { status: string; handledByMe: string; operatorId: string; venueId: string; minStamps: string; maxStamps: string; from: string; to: string }
+const EMPTY: Filters = { status: '', handledByMe: '', operatorId: '', venueId: '', minStamps: '', maxStamps: '', from: '', to: '' }
 const KEYS = Object.keys(EMPTY) as (keyof Filters)[]
 // Only approved requests have stamps (the others sum to NULL: `minStamps` would match nothing). The Timbri filter exists
 // only for these outcomes ("Premio" is a subset of the approved ones).
@@ -100,6 +103,13 @@ function isDay(v: string): boolean {
   return dt.getUTCFullYear() === y && dt.getUTCMonth() === m! - 1 && dt.getUTCDate() === d
 }
 
+/** Whether this `operatorId` can still filter: not once we know there is no such choice (F26). */
+function operatorKept(id: string): boolean {
+  const o = props.operatorFilter
+  if (!o || !UUID.test(id) || o.status === 'none') return false
+  return o.status !== 'ready' || o.options.some((x) => x.value === id)
+}
+
 /** Whitelist: unknown or malformed values are dropped silently, never a crash. */
 function parseQuery(q: LocationQuery): Filters {
   const one = (k: string) => {
@@ -113,6 +123,12 @@ function parseQuery(q: LocationQuery): Filters {
   if (one('reward') === 'true' && f.status === 'approved') f.status = 'reward'
   if (props.fetchVenues && UUID.test(one('venueId'))) f.venueId = one('venueId') // the staff route has no venue filter
   if (props.audience === 'staff' && props.handledByMeAllowed !== false && one('handledByMe') === 'true') f.handledByMe = 'true'
+  if (props.audience === 'staff' && operatorKept(one('operatorId'))) f.operatorId = one('operatorId')
+  // The backend answers 400 to both: the owner's filter wins, unless the user is known to have the switch.
+  if (f.operatorId && f.handledByMe) {
+    if (props.handledByMeAllowed === true) f.operatorId = ''
+    else f.handledByMe = ''
+  }
   for (const k of ['minStamps', 'maxStamps'] as const) if (whole(one(k)) !== null) f[k] = String(whole(one(k)))
   for (const k of ['from', 'to'] as const) if (isDay(one(k))) f[k] = one(k)
   return normalize(f) // e.g. a reload of ?status=expired&minStamps=2: the stamps part is dropped before any request
@@ -175,6 +191,7 @@ const toApi = (raw: Filters): HistoryFilters => {
     status: reward ? 'approved' : ((f.status || undefined) as RequestStatus | undefined),
     reward: reward ? true : undefined,
     handledByMe: f.handledByMe === 'true' ? true : undefined,
+    operatorId: f.operatorId || undefined,
     venueId: f.venueId || undefined,
     minStamps: f.minStamps === '' ? undefined : Number(f.minStamps),
     maxStamps: f.maxStamps === '' ? undefined : Number(f.maxStamps),
@@ -253,7 +270,10 @@ async function load(f: Filters) {
     void focusReturnedRow()
   } catch (err) {
     if (mine !== latest) return
-    if (err instanceof ApiError && err.status === 403) {
+    if (err instanceof ApiError && (err.status === 403 || err.status === 404) && f.operatorId) {
+      // F26: not an owner (403) or nobody of this venue (404): drop the filter, quietly. A real 403 comes back without it.
+      void router.replace({ query: toQuery({ ...f, operatorId: '' }) })
+    } else if (err instanceof ApiError && err.status === 403) {
       emit('forbidden')
     } else if (err instanceof ApiError && err.status === 404 && f.venueId) {
       // The venue of the filter is not one of the customer's any more: drop the filter, quietly.
@@ -350,14 +370,21 @@ watch(
   },
 )
 
-// The switch turns out not to be offered (owner, single member): a `handledByMe` left in the URL would filter invisibly.
+// A filter that turns out not to be offered (switch: owner or single member, F25; «Gestita da»: not an owner, fewer than
+// 2 people, unknown person, F26) must leave the URL, or it would filter invisibly. One replace for both: two would race.
 watch(
-  () => props.handledByMeAllowed,
-  (allowed) => {
-    if (allowed === false && route.name === ownRoute && route.query.handledByMe !== undefined) {
-      const { handledByMe: _dropped, ...rest } = route.query
-      void router.replace({ query: rest })
-    }
+  () => {
+    const q = route.query
+    const drop: string[] = []
+    if (props.handledByMeAllowed === false && q.handledByMe !== undefined) drop.push('handledByMe')
+    const o = props.operatorFilter?.status
+    if ((o === 'none' || o === 'ready') && q.operatorId !== undefined && !operatorKept(String(q.operatorId))) drop.push('operatorId')
+    return drop.join()
+  },
+  (drop) => {
+    if (!drop || route.name !== ownRoute) return
+    const keys = drop.split(',')
+    void router.replace({ query: Object.fromEntries(Object.entries(route.query).filter(([k]) => !keys.includes(k))) })
   },
   { immediate: true },
 )
@@ -379,6 +406,11 @@ function reset() {
   if (Object.keys(route.query).length > 0) void router.push({ query: {} })
 }
 
+const operatorOptions = computed(() =>
+  props.operatorFilter?.status === 'ready' ? [{ value: '', label: 'Tutti' }, ...props.operatorFilter.options] : [],
+)
+const operatorName = (id: string) => operatorOptions.value.find((o) => o.value === id)?.label ?? 'scelto'
+
 // --- Active filters, shown as removable chips (what the applied query really filters by) -----------------------------
 const applied = computed(() => parseQuery(route.query))
 const dayText = (v: string) => {
@@ -390,6 +422,9 @@ const chips = computed(() => {
   const out: { id: string; label: string; clear: (keyof Filters)[]; prize?: boolean }[] = []
   if (a.status) out.push({ id: 'status', label: `Esito: ${STATUS_FILTER_TEXT[a.status as Outcome]}`, clear: ['status'], prize: a.status === 'reward' })
   if (a.handledByMe) out.push({ id: 'handledByMe', label: HANDLED_BY_ME_TEXT, clear: ['handledByMe'] })
+  if (a.operatorId) {
+    out.push({ id: 'operatorId', label: `Gestita da: ${operatorName(a.operatorId)}`, clear: ['operatorId'] })
+  }
   if (a.venueId) {
     out.push({ id: 'venueId', label: `Locale: ${venues.value.find((v) => v.venueId === a.venueId)?.venueName ?? 'scelto'}`, clear: ['venueId'] })
   }
@@ -568,6 +603,19 @@ const showVenueFilter = computed(() => props.audience === 'customer' && venues.v
       <AppSelect v-model="form.status" id="h-status" class="hist-f-status" label="Esito" :options="statusOptions" />
       <AppSelect v-if="showVenueFilter" v-model="form.venueId" id="h-venue" class="hist-f-side" label="Locale" :options="venueOptions" />
       <AppSwitch v-if="showHandledByMe" v-model="handledByMe" id="h-mine" class="hist-f-side" :label="HANDLED_BY_ME_TEXT" />
+      <!-- F26, owner only. Nothing in the DOM with fewer than 2 people: Esito takes the whole row. -->
+      <AppSelect v-if="operatorFilter?.status === 'ready'" v-model="form.operatorId" id="h-operator" class="hist-f-operator" label="Gestita da" :options="operatorOptions" />
+      <div v-else-if="operatorFilter?.status === 'loading'" class="hist-f-operator" aria-busy="true">
+        <span class="form-label">Gestita da</span>
+        <p class="hist-operator-loading" role="status">Carico…</p>
+      </div>
+      <div v-else-if="operatorFilter?.status === 'error'" class="hist-f-operator">
+        <span class="form-label">Gestita da</span>
+        <div class="hist-operator-error">
+          <span role="alert">Elenco non disponibile.</span>
+          <AppButton variant="link" :block="false" :busy="operatorFilter.retrying" busy-label="Riprovo…" @click="emit('retryOperators')">Riprova</AppButton>
+        </div>
+      </div>
     </div>
     <div class="hist-frow">
       <fieldset v-if="statusHasStamps(form.status)" class="hist-f-stamps">

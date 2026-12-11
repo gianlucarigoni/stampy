@@ -695,6 +695,22 @@
     margin-top: 0.5rem;
   }
 }
+// F26: «Gestita da» while its list loads or failed: same label and height as the select it stands for.
+.hist-f-operator > .form-label {
+  display: block;
+  margin-bottom: 0.375rem;
+  font-size: 1rem;
+}
+.hist-operator-loading,
+.hist-operator-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.75rem;
+  min-height: 3.25rem;
+  margin: 0;
+  color: var(--app-text-2);
+}
 .hist-pair {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -741,7 +757,9 @@
       min-height: 3rem;
       padding-block: 0.5rem; // the text fields get their height from the padding, not from min-height
     }
-    .hist-f-side.app-switch {
+    .hist-f-side.app-switch,
+    .hist-operator-loading,
+    .hist-operator-error {
       min-height: 3rem;
     }
   }
