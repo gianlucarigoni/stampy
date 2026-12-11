@@ -5,7 +5,8 @@
 // F20 → F33: Esito and Locale are AppSelect (listbox); period shortcuts are text links; date fields, same stroke on every control.
 // F22: Esito "Premio" (after "Approvate") → status=approved&reward=true; Timbri stays; chip "Esito: Premio" with the gift icon.
 // F23: customer rows are links to /r/:id (state from=history): no "Richiedi di nuovo", no reward dialog, no current balance;
-//   "Indietro" = router.back() with the same filters and the focus on that row; staff rows stay plain.
+//   "Indietro" = router.back() with the same filters and the focus on that row; staff rows are never links.
+// F50: approved and rejected staff rows open in place («Richiesta», «Gestita da»); pending and expired ones do not.
 // F25: «Gestita da me» switch, staff only, only with more than one member (B50 memberCount): handledByMe=true in the
 //   request, chip, URL, "Filtri · N", reset on a venue change; never for the owner or the customer. F34: Dal/Al have
 //   aria-describedby only while the Periodo message exists.
@@ -92,16 +93,49 @@ try {
     const code = li.querySelector('.hist-code').getBoundingClientRect()
     const chip = li.querySelector('.app-chip').getBoundingClientRect()
     const oneLine = code.height < 1.6 * parseFloat(getComputedStyle(li.querySelector('.hist-code')).fontSize)
-    const apart = code.right <= chip.left || code.bottom <= chip.top
+    const chevron = li.querySelector('.hist-chevron')?.getBoundingClientRect()
+    const apart = (code.right <= chip.left || code.bottom <= chip.top) && (!chevron || chip.right <= chevron.left || chip.top >= chevron.bottom)
     return oneLine && apart ? [] : [`${n}: ${li.querySelector('.hist-code').textContent} h=${code.height} code ${code.left}-${code.right}/${code.top}-${code.bottom} chip ${chip.left}-${chip.right}/${chip.top}`]
   }))
   const wrapped = await codeFit()
   check('F13-4: at 360 px every card code (11 characters) is on one line and never under the chip (even "Non confermata")', wrapped.length === 0 && (await staff.locator('li[data-row] .app-chip', { hasText: 'Non confermata' }).count()) > 0, wrapped.join(' | '))
-  check('F40 (2): staff rows have no chevron', (await staff.locator('.hist-chevron').count()) === 0)
+  for (const width of [390, 412, 430, 440]) {
+    await staff.setViewportSize({ width, height: 800 })
+    const bad = await codeFit()
+    check(`F50: at ${width} px the code stays on one line, never under the chip or the chevron`, bad.length === 0 && !(await overflow(staff)), bad.join(' | '))
+  }
+  await staff.setViewportSize({ width: 360, height: 800 })
+  check('F50: one chevron per row that opens, none on the others', (await staff.locator('li[data-row] .hist-chevron').count()) === (await staff.locator('li[data-row] button.hist-expand').count()) && (await staff.locator('li[data-row]', { hasText: 'Scaduta' }).locator('button, .hist-chevron').count()) === 0)
   const toggle = staff.getByRole('button', { name: /^Filtri/ })
   check('toggle collapsed, >= 44 px', (await toggle.getAttribute('aria-expanded')) === 'false' && (await toggle.boundingBox()).height >= 44)
   check('no venue filter for staff', (await staff.locator('#h-venue').count()) === 0)
   check('no <select> in the filter panel', (await staff.locator('#h-panel select').count()) === 0)
+
+  section('F50: staff row opens with who handled it and when (360 px)')
+  const row = staff.locator('li[data-row]').first()
+  const btn = row.locator('button.hist-expand')
+  const extra = row.locator('.hist-extra')
+  const closedBox = await row.boundingBox()
+  check('closed: aria-expanded=false, details hidden, target >= 44 px', (await btn.getAttribute('aria-expanded')) === 'false' && !(await extra.isVisible()) && closedBox.height >= 44)
+  check('accessible name starts with the visible code and says the outcome', /^E2E\S+, Richiesta approvata, /.test(await btn.getAttribute('aria-label')), await btn.getAttribute('aria-label'))
+  await row.click({ position: { x: closedBox.width - 8, y: closedBox.height - 8 } })
+  const text = (await extra.innerText()).replace(/\s+/g, ' ')
+  check('tap anywhere on the row opens it: «Richiesta hh:mm», «Gestita da <name>, hh:mm»', (await btn.getAttribute('aria-expanded')) === 'true' && /^Richiesta \d\d:\d\d Gestita da .+, .*\d\d:\d\d$/.test(text), text)
+  check('aria-controls points to the details', (await btn.getAttribute('aria-controls')) === (await extra.getAttribute('id')))
+  check('open: no horizontal scroll at 360', !(await overflow(staff)))
+  await extra.locator('dd').first().click()
+  check('a tap on the details does not close the row', (await btn.getAttribute('aria-expanded')) === 'true')
+  await staff.locator('li[data-row]').nth(1).locator('button.hist-expand').click()
+  check('two rows can stay open', (await staff.locator('button.hist-expand[aria-expanded=true]').count()) === 2)
+  await btn.focus()
+  await staff.keyboard.press('Shift+Tab'); await staff.keyboard.press('Tab')
+  check('keyboard focus: 3 px ring around the whole row', await btn.evaluate((e) => document.activeElement === e && getComputedStyle(e, '::after').outlineStyle === 'solid' && getComputedStyle(e, '::after').outlineWidth === '3px'))
+  await staff.keyboard.press('Enter')
+  check('Enter closes it', (await btn.getAttribute('aria-expanded')) === 'false' && !(await extra.isVisible()))
+  await staff.keyboard.press('Space')
+  check('Space opens it again', (await btn.getAttribute('aria-expanded')) === 'true')
+  const expiredRow = staff.locator('li[data-row]', { hasText: 'Scaduta' }).first()
+  check('expired row: not interactive, no details', (await expiredRow.locator('button, a, .hist-extra').count()) === 0)
 
   section('Staff: "Carica altri" (cursor pagination)')
   const more = staff.getByRole('button', { name: 'Carica altri' })
@@ -110,6 +144,7 @@ try {
   await more.click()
   await staff.waitForFunction(() => document.querySelectorAll('li[data-row]').length === 50)
   check('second page appended: 50 rows, request carries a cursor', histReqs.length === 1 && /cursor=/.test(histReqs[0]), histReqs[0])
+  check('F50: «Carica altri» keeps the open rows open', (await staff.locator('button.hist-expand[aria-expanded=true]').count()) === 2)
   check('footer "Mostrate 50 di 61"', (await staff.getByText('Mostrate 50 di 61').count()) === 1)
   await more.click()
   await staff.waitForFunction(() => document.querySelectorAll('li[data-row]').length === 61)
@@ -125,6 +160,7 @@ try {
   histReqs.length = 0
   await pick(staff, 'Approvate'); await settle()
   check('status → URL ?status=approved, 1 request, first page again', query() === '?status=approved' && histReqs.length === 1 && !/cursor/.test(histReqs[0]), `${query()} ${histReqs.length}`)
+  check('F50: a new filter closes the open rows', (await staff.locator('button.hist-expand[aria-expanded=true]').count()) === 0)
   check('toggle "Filtri · 1" and a removable chip "Esito: Approvate"', /Filtri · 1/.test(await toggle.innerText()) && (await staff.locator('.hist-chip', { hasText: 'Esito: Approvate' }).count()) === 1)
   const x = staff.getByRole('button', { name: 'Rimuovi filtro: Esito: Approvate' })
   check('chip remove target >= 44 px', (await x.boundingBox()).height >= 44 && (await x.boundingBox()).width >= 44)
@@ -765,12 +801,18 @@ try {
       const fieldH = coarse || w < 992 ? 52 : 48
       check(`${tag}: fields ${fieldH} px (D43: 48 only with a precise pointer from 992)`, [st, mn, fr].every((b) => near1(b.height, fieldH)), JSON.stringify([st.height, mn.height, fr.height]))
       check(`${tag}: chips ${bar ? 'under the bar' : 'above the panel'}`, await p.evaluate((under) => { const panel = document.getElementById('h-panel').getBoundingClientRect(); const chips = document.querySelector('.hist-chips').getBoundingClientRect(); return under ? chips.top >= panel.bottom : chips.bottom <= panel.top }, bar))
-      check(`${tag}: no horizontal scroll, no chevron on staff rows`, !(await overflow(p)) && (await p.locator('.hist-chevron').count()) === 0)
+      check(`${tag}: no horizontal scroll, a chevron only on the rows that open`, !(await overflow(p)) && (await p.locator('li[data-row] .hist-chevron').count()) === (await p.locator('li[data-row] button.hist-expand').count()))
       if (w === 1440 && scheme === 'light') {
-        const row = p.locator('li[data-row]').first()
-        const bg0 = await row.evaluate((e) => getComputedStyle(e).backgroundColor)
-        await row.hover()
-        check('1440: no hover on a staff row (not clickable)', (await row.evaluate((e) => getComputedStyle(e).backgroundColor)) === bg0)
+        await p.goto(`${APP}/staff/${V}/history`) // no filters: some rows open, some do not
+        await p.locator('li[data-row]').first().waitFor()
+        const bg = (r) => r.evaluate((e) => getComputedStyle(e).backgroundColor)
+        const open = p.locator('li[data-row]:not(.is-prize)', { has: p.locator('button.hist-expand') }).first()
+        const shut = p.locator('li[data-row]:not(.is-prize)', { hasNot: p.locator('button.hist-expand') }).first()
+        const [o0, s0] = [await bg(open), await bg(shut)]
+        await open.hover()
+        check('1440: hover on a staff row that opens (F50)', (await bg(open)) !== o0 && (await open.locator('button').evaluate((e) => getComputedStyle(e).cursor)) === 'pointer')
+        await shut.hover()
+        check('1440: no hover on a staff row that does not open', (await bg(shut)) === s0)
       }
       await ctx.close()
     }
