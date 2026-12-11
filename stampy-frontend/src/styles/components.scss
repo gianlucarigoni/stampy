@@ -339,6 +339,41 @@
 }
 .app-header-centered.app-header-title {
   grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.5rem;
+}
+// Wordmark, plus the venue chip in the staff area: the chip takes the room that is left and truncates the name.
+.app-header-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-width: 0;
+  .venue-switcher,
+  .venue-chip-skeleton {
+    margin-inline: auto;
+  }
+}
+.app-header a.wordmark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: 2.75rem; // 44 touch target
+  text-decoration: none;
+}
+// «Indietro» under the bar (tablet/desktop).
+.app-back {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  margin-bottom: 0.75rem;
+  padding: 0 0.5rem 0 0;
+  font: 700 1rem/1.2 "Figtree", system-ui, sans-serif;
+  color: var(--app-link);
+  background: none;
+  border: 0;
+  border-radius: 0.75rem;
 }
 .app-header-split {
   display: flex;
@@ -389,8 +424,8 @@
   padding-top: 1rem;
   padding-bottom: 1rem;
 }
-// Tablet and desktop (D34): a 64 px sticky header across the whole width, its content aligned with the widest page
-// column (1100 of content, 50 §1); below it the page column of the route (`meta.width`).
+// Tablet and desktop (D34): a 64 px sticky header across the whole width, its content too (F49: no cap, only the page
+// margin); below it the page column of the route (`meta.width`).
 @media (min-width: $bp-tablet) {
   .app-shell {
     max-width: none;
@@ -409,7 +444,7 @@
     gap: 0.75rem;
     min-height: 4rem;
     margin: 0;
-    padding-inline: max(var(--app-page-m), calc((100% - 68.75rem) / 2));
+    padding-inline: var(--app-page-m);
     background: var(--app-surface);
     border-bottom: 1.5px solid var(--app-border);
   }

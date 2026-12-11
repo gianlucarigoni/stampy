@@ -14,6 +14,7 @@ import { TABLET_UP, useMediaQuery } from '@/composables/useMediaQuery'
 import { loadMemberships, memberships } from '@/composables/useMemberships'
 import { queueCount } from '@/composables/useQueueCount'
 import { requestOrigin } from '@/utils/requestOrigin'
+import { readTab, writeTab } from '@/utils/tabStorage'
 
 const route = useRoute()
 const router = useRouter()
@@ -24,31 +25,40 @@ const confirmingSignOut = ref(false)
 const signingOut = ref(false)
 const menu = ref<InstanceType<typeof AppMenu> | null>(null)
 
-// Memberships, asked only on staff screens (customers never need them) and shared with the staff history (C34).
-// On a failure they are `[]`: no staff links; "Esci" still works.
+// The header is the same on the venue's screens and on the account ones (F49): staff keep the chip, «Coda» and
+// «Storico locale» there, for the last venue opened in this tab (cleared on sign-out; the login never uses it, D33).
+const VENUE_KEY = 'stampy.venue'
 const isStaffScreen = computed(() => route.name === 'staff-queue' || route.name === 'staff-history')
-watch(isStaffScreen, (on) => on && void loadMemberships(), { immediate: true })
-
-// Owner and staff may both see the queue and the history of their venue.
-const staffVenueId = computed(() => {
-  const id = route.params.venueId
-  if (!isStaffScreen.value || typeof id !== 'string') return null
-  return memberships.value?.some((v) => v.venueId === id) ? id : null
+const isAccountScreen = computed(() => route.name === 'profile' || route.name === 'settings' || route.name === 'delete-account')
+const wantedVenueId = computed(() => {
+  if (isStaffScreen.value) return typeof route.params.venueId === 'string' ? route.params.venueId : null
+  return isAccountScreen.value && route.fullPath ? readTab<string>(VENUE_KEY) : null
 })
+
+// Memberships, asked only when a venue is involved (customers never need them) and shared with the staff history (C34).
+// On a failure they are `[]`: no staff links; "Esci" still works.
+watch(wantedVenueId, (id) => id && void loadMemberships(), { immediate: true })
+
+// Owner and staff may both see the queue and the history of their venue. The remembered id counts only if the current
+// account is a member of it.
+const staffVenueId = computed(() => {
+  const id = wantedVenueId.value
+  return id && memberships.value?.some((v) => v.venueId === id) ? id : null
+})
+watch(staffVenueId, (id) => id && isStaffScreen.value && writeTab(VENUE_KEY, id), { immediate: true })
+
+// The wordmark: the queue of the current venue, otherwise «/» (the venues page, or /scan for a customer).
+const home = computed(() => (staffVenueId.value ? `/staff/${staffVenueId.value}` : '/'))
 
 // One header for everyone: "Profilo" first (customer: the history lives there; staff and
 // owners have no customer history there); "Impostazioni" (name, account deletion) comes last before "Esci". Inside a venue the user belongs to, "Storico locale" (that
-// venue's requests) comes right after, then "Cambia locale" with 2 or more venues: a second way in to the venues page
-// besides the header chip (P6; owner, 2026-12-03, F44). With one venue /staff bounces back to the queue, so no entry.
+// venue's requests) comes right after. The venues page is reached from the chip («Tutti i locali», F49).
 const menuItems = computed<MenuItem[]>(() => {
   // On /name (B28 4) every link would only bounce back here until the name is saved: the menu offers just "Esci".
   if (route.name === 'display-name') return []
   const items: MenuItem[] = [{ label: 'Profilo', to: { name: 'profile' }, name: 'profile', icon: 'user' }]
   const venueId = staffVenueId.value
-  if (venueId) {
-    items.push({ label: 'Storico locale', to: { name: 'staff-history', params: { venueId } }, name: 'staff-history', icon: 'clock-counter-clockwise' })
-    if ((memberships.value?.length ?? 0) >= 2) items.push({ label: 'Cambia locale', to: { name: 'staff-venues' }, name: 'staff-venues', icon: 'swap' })
-  }
+  if (venueId) items.push({ label: 'Storico locale', to: { name: 'staff-history', params: { venueId } }, name: 'staff-history', icon: 'clock-counter-clockwise' })
   items.push({ label: 'Impostazioni', to: { name: 'settings' }, name: 'settings', icon: 'gear' })
   return items
 })
@@ -80,7 +90,7 @@ function goBack() {
   else if (route.name === 'staff-history') router.push({ name: 'staff-queue', params: { venueId: staffVenueId.value! } })
   else if (route.name === 'history') router.push({ name: 'profile' })
   else if (route.name === 'delete-account') router.push({ name: 'settings' })
-  else router.push(profileOrigin ?? { name: 'no-venue' })
+  else router.push(profileOrigin ?? '/')
 }
 
 // "Esci" asks first (D32); the dialog's confirm does the real sign-out.
@@ -103,37 +113,36 @@ async function doSignOut() {
   }
 }
 
-// Venue chip in the header: only inside a venue the user belongs to (queue and history), and only once the roles are known.
+// Venue chip in the header: only with a venue the user belongs to, and only once the roles are known.
 const switcherVenues = computed(() => (staffVenueId.value ? memberships.value : null))
 
 // Roles unknown yet on a staff screen: the menu keeps a placeholder instead of jumping when the links appear (21 §5.5).
-const menuLoading = computed(() => isStaffScreen.value && memberships.value === null)
+const menuLoading = computed(() => !!wantedVenueId.value && memberships.value === null)
 watch(() => route.fullPath, () => menu.value?.close())
 
 // --- Tablet and desktop (from 48em, D34): the menu items become header links, no burger. ---------------------------
 // Below 48em the header above is untouched. Only the header switches: <main> and the page stay mounted on a rotation.
 const wide = useMediaQuery(TABLET_UP)
-// Inside a venue: venue chip, «Coda» and «Storico locale» on the left; Profilo, Impostazioni and Esci on the right,
-// icon only below 62em (CSS). Elsewhere (customer, or staff outside a venue): wordmark and text links (F39-6).
+// Always the wordmark. With a venue: chip, «Coda» and «Storico locale» next to it; Profilo, Impostazioni and Esci on
+// the right, icon only below 62em (CSS). Without (customer, or staff who has not opened a venue): text links (F39-6).
 const staffNav = computed(() => !!staffVenueId.value || menuLoading.value)
 // «Coda N» only on the queue page, where the queue view already knows N (F39-4: no second polling).
 // Right-hand links: the menu items without «Storico locale», which sits on the left next to «Coda».
 const sideItems = computed(() => menuItems.value.filter((i) => i.name !== 'staff-history'))
 const queueBadge = computed(() => (route.name === 'staff-queue' ? queueCount.value : null))
-// Back arrow (F39-5): only where the phone has it for the customer and the header has no link to that page
-// (history → Profilo, Elimina account → Impostazioni, a request opened from the history); never on staff pages.
-const showBackWide = computed(() => requestFromHistory.value || route.name === 'history' || route.name === 'delete-account')
+// «Indietro» under the bar (F49): everywhere the phone has the arrow, except the venue's history (the bar has «Coda»).
+const showBackWide = computed(() => showBack.value && route.name !== 'staff-history')
 // Column of the page (route `meta.width`, 50 §1): `col` 32rem by default.
 const mainClass = computed(() => `app-main app-main-${route.meta.width ?? 'col'}`)
 </script>
 
 <template>
   <div class="container narrow app-shell">
-    <AppHeader v-if="wide" wide>
-      <AppIconButton v-if="showBackWide" icon="arrow-left" label="Indietro" @click="goBack" />
-      <VenueSwitcher v-if="switcherVenues" :venues="switcherVenues" :current-id="staffVenueId!" :route-name="route.name === 'staff-history' ? 'staff-history' : 'staff-queue'" />
-      <span v-else-if="menuLoading" class="venue-chip-skeleton app-skeleton-line" aria-hidden="true" />
-      <span v-else class="wordmark">Stampy</span>
+    <AppHeader v-if="wide" wide :home="home">
+      <template #chip>
+        <VenueSwitcher v-if="switcherVenues" :venues="switcherVenues" :current-id="staffVenueId!" :route-name="route.name === 'staff-history' ? 'staff-history' : 'staff-queue'" />
+        <span v-else-if="menuLoading" class="venue-chip-skeleton app-skeleton-line" aria-hidden="true" />
+      </template>
       <nav class="app-nav" :class="{ 'app-nav-staff': staffNav }" aria-label="Principale">
         <template v-if="staffVenueId">
           <RouterLink class="app-nav-item" :to="{ name: 'staff-queue', params: { venueId: staffVenueId } }">
@@ -162,11 +171,11 @@ const mainClass = computed(() => `app-main app-main-${route.meta.width ?? 'col'}
         </button>
       </nav>
     </AppHeader>
-    <AppHeader v-else centered>
+    <AppHeader v-else centered :home="home">
       <template #start>
         <AppIconButton v-if="showBack" icon="arrow-left" label="Indietro" @click="goBack" />
       </template>
-      <template v-if="switcherVenues || menuLoading" #title>
+      <template v-if="switcherVenues || menuLoading" #chip>
         <VenueSwitcher v-if="switcherVenues" :venues="switcherVenues" :current-id="staffVenueId!" :route-name="route.name === 'staff-history' ? 'staff-history' : 'staff-queue'" />
         <span v-else class="venue-chip-skeleton app-skeleton-line" aria-hidden="true" />
       </template>
@@ -174,6 +183,10 @@ const mainClass = computed(() => `app-main app-main-${route.meta.width ?? 'col'}
     </AppHeader>
 
     <main id="main" tabindex="-1" :class="mainClass">
+      <button v-if="wide && showBackWide" type="button" class="app-back" @click="goBack">
+        <AppIcon name="arrow-left" :size="22" />
+        Indietro
+      </button>
       <AppAlert v-if="error" type="error">{{ error }}</AppAlert>
       <RouterView :key="route.path" />
     </main>
