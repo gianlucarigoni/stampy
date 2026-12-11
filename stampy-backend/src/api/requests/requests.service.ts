@@ -4,10 +4,12 @@ import { db } from "../../db";
 import { cards, promotions, stampEvents, stampRequests, users, venues } from "../../db/schema";
 import { RequestStatus, StampRequest } from "../../db/types";
 import { promotionConfigSchema } from "../../utils/schemas/promotion-config.schema";
+import { OperatorNotFoundError } from "../../errors/operator-not-found.error";
 import { VenueNotFoundError } from "../../errors/venue-not-found.error";
 import { HISTORY_DEFAULT_LIMIT } from "../venues/staff/staff.dto";
 import { Cursor, decodeCursor, encodeCursor } from "./history/cursor";
 import venueSrv from "../venues/venues.service";
+import operatorsSrv from "../venues/operators/operators.service";
 
 /**
  * Tetto di richieste di timbro NUOVE per card in un'ora (decisione 27/10/2026).
@@ -48,6 +50,8 @@ export type HistoryFilters = {
   venueId?: string;
   // solo staff (B50): id dell'utente di sessione; richieste con `resolved_by` = lui (approvate e rifiutate)
   handledBy?: string;
+  // solo owner (B51): chi ha gestito; se non ha gestito richieste del locale, `OperatorNotFoundError`
+  operatorId?: string;
 };
 
 export type HistoryItem = {
@@ -295,6 +299,11 @@ export class RequestsService {
       if (!card) throw new VenueNotFoundError();
     }
 
+    // Stesso 404 per un utente inesistente, di un altro locale o che qui non ha gestito nulla.
+    if (f.operatorId && "venueId" in scope && !(await operatorsSrv.hasHandled(scope.venueId, f.operatorId))) {
+      throw new OperatorNotFoundError();
+    }
+
     await this.expirePending(scope); // una pendente scaduta va mostrata come `expired`
 
     const stamps = sql<number | null>`(select sum(e.quantity)::int from ${stampEvents} e
@@ -305,6 +314,7 @@ export class RequestsService {
     ];
     if (f.venueId && "userId" in scope) conds.push(eq(stampRequests.venueId, f.venueId));
     if (f.handledBy && "venueId" in scope) conds.push(eq(stampRequests.resolvedBy, f.handledBy));
+    if (f.operatorId && "venueId" in scope) conds.push(eq(stampRequests.resolvedBy, f.operatorId));
     if (f.status) conds.push(eq(stampRequests.status, f.status));
     if (f.minStamps !== undefined) conds.push(sql`${stamps} >= ${f.minStamps}`);
     if (f.maxStamps !== undefined) conds.push(sql`${stamps} <= ${f.maxStamps}`);

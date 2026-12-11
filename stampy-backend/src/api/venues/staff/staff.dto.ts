@@ -126,13 +126,31 @@ export class historyQueryDTO {
   to?: string;
 }
 
-// Storico dello staff (`GET /venues/:venueId/requests/history`): i filtri comuni più `handledByMe` (B50).
+// I due filtri sull'operatore si escludono: insieme sarebbero ambigui.
+@ValidatorConstraint({ name: "notWithHandledByMe", async: false })
+class NotWithHandledByMe implements ValidatorConstraintInterface {
+  validate(_value: unknown, args: ValidationArguments) {
+    return (args.object as staffHistoryQueryDTO).handledByMe === undefined;
+  }
+  defaultMessage() {
+    return "`operatorId` cannot be combined with `handledByMe`";
+  }
+}
+
+// Storico dello staff (`GET /venues/:venueId/requests/history`): i filtri comuni più `handledByMe` (B50)
+// e `operatorId` (B51, solo owner: il ruolo si controlla nel router, prima della validazione).
 // Solo lo staff lo ha: il cliente usa `mineQueryDTO` e riceve 400 per il campo.
 export class staffHistoryQueryDTO extends historyQueryDTO {
   // solo `true` = richieste chiuse (approvate o rifiutate) dall'utente autenticato (`resolved_by`)
   @IsOptional()
   @IsIn(["true"])
   handledByMe?: "true";
+
+  // richieste chiuse da quell'utente (`resolved_by`)
+  @IsOptional()
+  @IsUUID()
+  @Validate(NotWithHandledByMe)
+  operatorId?: string;
 }
 
 // Storico del cliente (`GET /requests/mine`): gli stessi filtri dello staff più il locale (B34).
