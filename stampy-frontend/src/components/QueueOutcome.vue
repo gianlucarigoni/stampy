@@ -5,6 +5,7 @@
 // Every «Chiudi» carries the code (F45): with several outcomes on screen a screen reader hears which one it closes.
 import { computed } from 'vue'
 import type { QueueItem } from '@/api/endpoints'
+import CodeText from '@/components/CodeText.vue'
 import type { CardState } from '@/components/QueueCard.vue'
 import AppAlert from '@/components/ui/AppAlert.vue'
 import AppChip from '@/components/ui/AppChip.vue'
@@ -41,7 +42,7 @@ const customer = computed(() => props.item.displayName)
       class="mb-0"
       @dismiss="emit('close')"
     >
-      <span class="queue-code-sm">{{ code }}</span>
+      <CodeText :code="code" class="queue-code-sm" />
       <template v-if="state.outcome.stampsAdded > 0"> · +{{ state.outcome.stampsAdded }} {{ state.outcome.stampsAdded === 1 ? 'timbro' : 'timbri' }}</template>
       <template v-else-if="state.outcome.rewards === 0"> · nessun timbro aggiunto</template>
       <p v-if="state.outcome.rewards > 0" class="mt-2 mb-0">
@@ -60,7 +61,7 @@ const customer = computed(() => props.item.displayName)
       class="mb-0"
       @dismiss="emit('close')"
     >
-      <span class="queue-code-sm">{{ code }}</span> · nessun timbro
+      <CodeText :code="code" class="queue-code-sm" /> · nessun timbro
     </AppAlert>
   </template>
 
@@ -75,13 +76,17 @@ const customer = computed(() => props.item.displayName)
     class="mb-0"
     @dismiss="emit('close')"
   >
-    <span class="queue-code-sm">{{ code }}</span> · {{ formatTime(item.createdAt) }}<template v-if="customer"> · {{ customer }}</template>
+    <CodeText :code="code" class="queue-code-sm" /> · {{ formatTime(item.createdAt) }}<template v-if="customer"> · {{ customer }}</template>
     <p class="mt-1 mb-0">{{ closedText.text }}</p>
   </AppAlert>
 </template>
 
 <style scoped>
+/* CodeText in the line of an alert: inline (the text read and copied stays whole), color of the alert, never split. */
 .queue-code-sm {
+  display: inline;
+  color: inherit;
+  white-space: nowrap;
   font-family: "Unbounded", system-ui, sans-serif;
   font-weight: 700;
   font-size: 0.875rem;
