@@ -3,7 +3,7 @@
 > Documento **statico**: si modifica solo quando cambia una decisione (prodotto, architettura,
 > sicurezza), non per riportare avanzamenti. Lo stato del codice vive in `CODEBASE.md`, ciò
 > che resta da fare in `BACKLOG.md`, la storia in `archive/`.
-> Ultima revisione: 3 dicembre 2026 (§4.9 fonti di design, §5.7 anonimizzazione implementata).
+> Ultima revisione: 11 dicembre 2026 (§5.5 poteri di owner e staff). Prima: 3 dicembre 2026 (§4.9 fonti di design, §5.7 anonimizzazione implementata).
 
 ---
 
@@ -246,7 +246,12 @@ una struttura estendibile ad Apple e telefono senza riscritture.
 - Non membro → **403**.
 - Primo `owner` con `scripts/create-owner.ts <email> <slug>` dopo il primo login
   dell'utente (idempotente, `--force` per promuovere uno `staff`).
-- Per ora owner e staff hanno gli stessi poteri.
+- Owner e staff hanno gli stessi **poteri operativi** (coda, conferma e rifiuto, storico del locale): vale per
+  ora, potrà cambiare.
+- **Solo l'`owner`** può vedere dettagli e informazioni che riguardano i suoi locali e i suoi dipendenti
+  (deciso il 2026-12-11). Oggi: nome **ed email** di chi ha gestito richieste del suo locale, membri ed ex membri,
+  e il filtro dello storico per quella persona (B51). È l'unico caso in cui un utente vede l'email di un altro;
+  l'owner non vede nulla degli altri locali di quelle persone.
 
 ### 5.6 Limiti
 
