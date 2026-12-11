@@ -106,6 +106,9 @@ button.venue-chip[aria-expanded="true"] {
   background: var(--app-surface-2);
   border: 2px solid var(--app-text);
 }
+.venue-chip .app-icon {
+  flex: none;
+}
 .venue-chip-static {
   border-color: var(--app-border);
 }

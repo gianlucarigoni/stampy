@@ -213,7 +213,7 @@ onMounted(load)
 
   <AppCard v-else>
     <div class="page-stack">
-      <AppAlert type="error" title="Qualcosa non ha funzionato">{{ screen.kind === 'error' ? screen.message : '' }}</AppAlert>
+      <AppAlert type="error" class="mb-0" title="Qualcosa non ha funzionato">{{ screen.kind === 'error' ? screen.message : '' }}</AppAlert>
       <AppButton icon="arrow-clockwise" @click="load">Riprova</AppButton>
     </div>
   </AppCard>

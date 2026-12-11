@@ -211,7 +211,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.3125rem;
-  height: 2rem;
+  min-height: 2rem; // not height: with enlarged text the chip grows with it (C40)
   padding: 0 0.5625rem;
   font-family: "Figtree", system-ui, sans-serif;
   font-size: 0.8125rem;
