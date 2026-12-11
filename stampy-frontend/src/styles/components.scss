@@ -999,14 +999,96 @@
 .hist-row .app-chip {
   flex: none;
 }
-// A staff row whose list is narrower than 360 (a 360 px phone): code (11 characters, never broken) and the widest chip
-// («Non confermata») do not fit on one line, so the code takes the whole first line and the chip moves beside the detail.
-// From 390 the row is the usual one (report F25). In rem, so enlarged text moves it like zoom does.
-@container hist-list (max-width: 22.5rem) {
+// F50: staff rows that open. The code is the button, stretched like the customer link; the details are a second line of
+// the row, from the left edge of the code to the right edge of the chevron.
+.hist-expand {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+  }
+  &:focus-visible {
+    outline: 0;
+    &::after {
+      outline: 3px solid var(--app-ring);
+      outline-offset: -3px;
+    }
+  }
+}
+.hist-row.is-staff {
+  flex-wrap: wrap;
+}
+.hist-chevron-space {
+  flex: none;
+  width: 1.25rem; // as wide as the chevron (20)
+  margin-left: -0.25rem;
+}
+.hist-extra {
+  position: relative;
+  z-index: 2; // above the stretched button: reading or selecting the details does not close the row
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem 2rem;
+  flex: 0 0 100%;
+  box-sizing: border-box;
+  margin: -0.25rem 0 0;
+  padding-left: 3.5rem; // time column (2.75) + gap (0.75)
+  font-size: 0.875rem;
+  &::before {
+    content: "";
+    border-top: 1.5px solid var(--app-border);
+    padding-bottom: 0.25rem;
+  }
+  div {
+    display: flex;
+    gap: 0.75rem;
+  }
+  dt {
+    flex: none;
+    min-width: 5rem; // «Richiesta» and «Gestita da»: the values line up
+    font-weight: 400;
+    color: var(--app-text-2);
+  }
+  dd {
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+}
+.is-prize .hist-extra dt {
+  color: var(--app-text);
+}
+@media (min-width: $bp-tablet) {
+  .hist-extra {
+    flex-direction: row;
+    flex-wrap: wrap;
+    &::before {
+      flex: 0 0 100%;
+      margin-bottom: -0.25rem;
+    }
+    dt {
+      min-width: 0;
+    }
+  }
+}
+
+// A staff row on a phone: code (11 characters, never broken), the widest chip («Non confermata») and the chevron (F50) do
+// not fit on one line, so the code takes the first line with the chevron and the chip moves beside the detail. Up to a
+// list of 416 px (a 430 px phone); above it the row is the usual one. In rem, so enlarged text moves it like zoom does.
+@container hist-list (max-width: 26rem) {
   .hist-row:has(.hist-code) {
     display: grid;
-    grid-template-columns: 2.75rem minmax(0, 1fr) auto;
-    grid-template-areas: "time code code" "time detail chip";
+    grid-template-columns: 2.75rem minmax(0, 1fr) auto auto;
+    grid-template-areas: "time code code chevron" "time detail chip chip" "extra extra extra extra";
     column-gap: 0.75rem;
     row-gap: 0.25rem;
     .hist-main {
@@ -1024,19 +1106,31 @@
     .app-chip {
       grid-area: chip;
       align-self: start;
+      justify-self: end;
+    }
+    .hist-chevron,
+    .hist-chevron-space {
+      grid-area: chevron;
+      align-self: start;
+      margin-left: 0;
+    }
+    .hist-extra {
+      grid-area: extra;
+      margin-top: 0;
     }
   }
 }
-// F40 (2): customer rows open the request; the chevron says so at every width. Staff rows have none (not clickable).
+// F40 (2): customer rows open the request; the chevron says so at every width. Staff rows that open (F50) have one
+// pointing down / up instead.
 .hist-chevron {
   flex: none;
   align-self: center;
   margin-left: -0.25rem; // 8 from the chip: it belongs to the row, not a control of its own
   color: var(--app-text-2);
 }
-// F39-8: a customer row (it has the stretched link) gets the hover of the row-links, only with a precise pointer.
+// F39-8: a row with the stretched link (customer) or button (staff, F50) gets the hover, only with a precise pointer.
 @media (hover: hover) and (pointer: fine) {
-  .hist-row:has(.hist-link):hover {
+  .hist-row:has(.hist-link, .hist-expand):hover {
     background: var(--app-surface-2);
   }
 }

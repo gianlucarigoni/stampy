@@ -145,6 +145,7 @@ export interface HistoryItem {
   publicCode: string
   venueName?: string // only in the customer's history (several venues)
   displayName: string | null // staff history: the customer's name (B39); in the customer's own history it is their own name
+  resolverDisplayName?: string | null // staff history only (B53): who approved or rejected; null also when they have no name
   status: RequestStatus
   createdAt: string
   resolvedAt: string | null

@@ -193,6 +193,16 @@ let returnTo: string | null =
   props.audience === 'customer' ? (FORWARD_REQUEST.exec(String(window.history.state?.forward ?? ''))?.[1] ?? null) : null
 let restorePages = returnTo ? Math.min(Math.max(Math.trunc(Number(window.history.state?.[PAGES_KEY])) || 1, 1), MAX_RESTORED_PAGES) : 1
 const pages = ref(0) // pages on screen (first + «Carica altri»)
+
+// F50: staff rows that were approved or rejected open in place with who handled them and when. Several can stay open
+// (closing one by itself would move the list under the finger); a new first page (filters, retry) closes them all.
+const expanded = ref(new Set<string>())
+const isExpandable = (i: HistoryItem) => props.audience === 'staff' && (i.status === 'approved' || i.status === 'rejected')
+function toggleRow(id: string) {
+  const ids = new Set(expanded.value)
+  if (!ids.delete(id)) ids.add(id)
+  expanded.value = ids
+}
 /** Called when a row is opened: vue-router merges `history.state` when it pushes, so the key stays in this entry. */
 function rememberPages() {
   window.history.replaceState({ ...window.history.state, [PAGES_KEY]: pages.value }, '')
@@ -220,6 +230,7 @@ async function load(f: Filters) {
     const page = await props.fetchHistory(toApi(f))
     if (mine !== latest) return
     items.value = page.requests
+    expanded.value = new Set()
     total.value = page.total
     next.value = page.nextCursor
     appliedFilters = f
@@ -432,6 +443,13 @@ const timeOf = (iso: string) => new Date(iso).toLocaleTimeString('it-IT', { hour
 const fullDate = (iso: string) =>
   new Date(iso).toLocaleString('it-IT', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 
+/** The handling time; with the date when it is not the day of the request (just after midnight). */
+function resolvedText(i: HistoryItem): string {
+  if (!i.resolvedAt) return ''
+  const day = dayKey(new Date(i.resolvedAt))
+  return day === dayKey(new Date(i.createdAt)) ? timeOf(i.resolvedAt) : `${dayText(day)}, ${timeOf(i.resolvedAt)}`
+}
+
 const isPrize = (i: HistoryItem) => i.status === 'approved' && (i.rewardsRedeemed ?? 0) > 0
 
 // Customer rows are links to /r/:id (F23); the link's name says the whole row, the visible parts are hidden from it.
@@ -640,7 +658,7 @@ const showVenueFilter = computed(() => props.audience === 'customer' && venues.v
       <section v-for="g in groups" :key="g.key" class="hist-day">
         <h2 class="hist-day-title">{{ g.label }}</h2>
         <ul class="card hist-list">
-          <li v-for="item in g.rows" :key="item.requestId" data-row tabindex="-1" class="hist-row" :class="{ 'is-prize': isPrize(item) }">
+          <li v-for="item in g.rows" :key="item.requestId" data-row tabindex="-1" class="hist-row" :class="{ 'is-prize': isPrize(item), 'is-staff': audience === 'staff' }">
             <time class="hist-time" :datetime="item.createdAt" :title="fullDate(item.createdAt)">{{ timeOf(item.createdAt) }}</time>
             <div class="hist-main">
               <!-- Stretched link: the whole row is the tap area (≥ 56 px tall), the ring is drawn around the row. -->
@@ -652,6 +670,16 @@ const showVenueFilter = computed(() => props.audience === 'customer' && venues.v
                 :aria-label="rowLabel(item)"
                 @click="rememberPages"
               >{{ item.venueName }}</RouterLink>
+              <!-- F50: same stretched area as the customer link; the details below are above it, so they stay selectable. -->
+              <button
+                v-else-if="isExpandable(item)"
+                type="button"
+                class="hist-code hist-expand"
+                :aria-expanded="expanded.has(item.requestId)"
+                :aria-controls="`h-row-${item.requestId}`"
+                :aria-label="`${item.publicCode}, ${rowLabel(item)}`"
+                @click="toggleRow(item.requestId)"
+              >{{ item.publicCode }}</button>
               <span v-else class="hist-code">{{ item.publicCode }}</span>
               <span class="hist-detail">
                 <template v-for="(p, i) in detail(item)" :key="i">
@@ -664,6 +692,19 @@ const showVenueFilter = computed(() => props.audience === 'customer' && venues.v
             <AppStatusChip :status="isPrize(item) ? 'prize' : item.status" />
             <!-- F40 (2): customer rows open the request, at every width (on a phone there is no hover to tell). -->
             <AppIcon v-if="audience === 'customer'" name="caret-right" :size="20" class="hist-chevron" />
+            <AppIcon v-else-if="isExpandable(item)" :name="expanded.has(item.requestId) ? 'caret-up' : 'caret-down'" :size="20" class="hist-chevron" />
+            <!-- Rows that do not open keep the column, so the chips stay aligned. -->
+            <span v-else class="hist-chevron-space" aria-hidden="true" />
+            <dl v-if="isExpandable(item)" v-show="expanded.has(item.requestId)" :id="`h-row-${item.requestId}`" class="hist-extra">
+              <div>
+                <dt>Richiesta</dt>
+                <dd><time :datetime="item.createdAt">{{ timeOf(item.createdAt) }}</time></dd>
+              </div>
+              <div>
+                <dt>Gestita da</dt>
+                <dd>{{ item.resolverDisplayName ?? 'Nome non indicato' }}<template v-if="item.resolvedAt">, <time :datetime="item.resolvedAt">{{ resolvedText(item) }}</time></template></dd>
+              </div>
+            </dl>
           </li>
         </ul>
       </section>
