@@ -48,6 +48,11 @@ Togliere «sotto 48em invariato» per l'header e «mai sulle pagine staff» di F
 ### BACKLOG.md
 §8: «F49 (#148) chiusa». C39: aggiornare anche `50-responsive-spec.md` (F39-5, larghezza della barra) e i mockup.
 
+### Fuori da F49: logger di Drizzle
+Il 2026-12-11, su richiesta del proprietario, `db/index.ts` ha `logger: false` (commit a parte in `main`). In
+`CODEBASE.md` (§2 `db/index.ts`, §7) e nella voce C1 di `BACKLOG.md` il logger risulta ancora acceso in sviluppo;
+anche B52 (4) è superata.
+
 ## Lacune emerse e task suggerite
 
 - Pulsante Google del login tagliato in Brave con DevTools: non riprodotto in Chromium headless.
