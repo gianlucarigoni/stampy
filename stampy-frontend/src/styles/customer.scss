@@ -307,7 +307,7 @@
     display: block;
     // 48 px high where it fits (306×48, F38), scaled down proportionally (never squashed) when narrower. The size does
     // not depend on the SVG being loaded (F42): a fixed width and the badge's aspect ratio, so nothing jumps when it
-    // arrives and the room stays the same if it never does. Same size on every width (F13-3).
+    // arrives and the room stays the same if it never does. Same size on phone, tablet and desktop, in both themes with nothing behind it (F48).
     width: calc(48px * 319 / 50);
     max-width: 100%;
     height: auto;
@@ -316,11 +316,6 @@
 }
 .wallet-button-center {
   margin-inline: auto;
-}
-[data-bs-theme="dark"] .wallet-button {
-  padding: 0.5rem; // light plate: the badge's black body keeps its contrast
-  background: #fff;
-  border-radius: 0.5rem;
 }
 
 // --- Prize dialog (21 §4.6) ------------------------------------------------------------------------------------------------------
@@ -715,19 +710,6 @@
   }
   .reward-title {
     font-size: 2.75rem; // 44, the same step as `.t-big` (owner, 2026-12-04)
-  }
-  // Wallet badge as wide as its column (owner, 2026-12-04): the Visit step and the back of the Profile card. The height
-  // follows the badge's aspect ratio, so its room is still reserved before the SVG loads (F42). Phone: F38's 306×48.
-  .wallet-button {
-    width: 100%;
-    img {
-      width: 100%;
-    }
-  }
-  // Back of the Profile card: 4 px less above and below, or the full-width badge makes the back taller than the front
-  // and the card jumps against its skeleton. The 8 px of clear space on top stay (4 of the body + 4 here).
-  .brand-card-wallet .wallet-button {
-    padding-block: 0.25rem;
   }
 }
 @media (min-width: $bp-desktop) {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Official "Add to Google Wallet" badge (it, Google brand rules): the SVG is not recolored or redrawn, it sits in a link
-// (the pass is saved by Google in another tab). In the dark theme it gets a light plate so its black body keeps contrast.
+// (the pass is saved by Google in another tab). No plate behind it in any theme (owner, F48).
 // The full badge on every screen (same proportions on phone, tablet and desktop); on a very narrow screen it scales down
 // as a whole instead of switching to the condensed one.
 // F42: the badge's room is reserved before the SVG arrives (or if it never does): `width`/`height` are the SVG's own
