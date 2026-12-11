@@ -216,11 +216,25 @@ try {
   check('"Tutti i locali" keeps the full page', true)
   await two.goto(`${APP}/staff/${V}`)
   await two.getByRole('button', { name: 'Menu' }).click()
-  // F44 (owner, 2026-12-03): "Cambia locale" is back in the burger menu with 2 or more venues, a second way in besides the chip.
-  check('staff menu with 2 venues: Profilo, Storico locale, Cambia locale, Impostazioni, Esci', JSON.stringify(await two.locator('#app-menu .dropdown-item').allInnerTexts().then((t) => t.map((x) => x.trim()))) === JSON.stringify(['Profilo', 'Storico locale', 'Cambia locale', 'Impostazioni', 'Esci']))
-  await two.locator('#app-menu').getByRole('link', { name: 'Cambia locale' }).click()
-  await two.waitForURL('**/staff')
-  check('"Cambia locale" in the menu opens the venues page', new URL(two.url()).pathname === '/staff')
+  // F49 (owner, 2026-12-11): no "Cambia locale" in the menu, the chip is the one way to the venues page.
+  check('staff menu with 2 venues: Profilo, Storico locale, Impostazioni, Esci', JSON.stringify(await two.locator('#app-menu .dropdown-item').allInnerTexts().then((t) => t.map((x) => x.trim()))) === JSON.stringify(['Profilo', 'Storico locale', 'Impostazioni', 'Esci']))
+  await two.keyboard.press('Escape')
+  // F49: the header keeps the venue on the account pages, and the wordmark goes back to its queue.
+  await two.getByRole('button', { name: 'Menu' }).click()
+  await two.locator('#app-menu').getByRole('link', { name: 'Profilo' }).click()
+  await two.waitForURL('**/profile')
+  await two.locator('button.venue-chip').waitFor()
+  check('profile: the venue chip stays', true)
+  await two.locator('header a.wordmark').click()
+  await two.waitForURL(`**/staff/${V}`)
+  check('the wordmark goes back to the queue of the venue', true)
+  await two.setViewportSize({ width: 1440, height: 800 })
+  await two.locator('.app-nav').getByRole('link', { name: 'Impostazioni' }).click()
+  await two.waitForURL('**/settings')
+  check('wide settings: chip, «Coda», «Storico locale» and wordmark stay', (await two.locator('button.venue-chip').count()) === 1 && (await two.locator('.app-nav a', { hasText: 'Coda' }).count()) === 1 && (await two.locator('.app-nav a', { hasText: 'Storico locale' }).count()) === 1 && (await two.locator('header a.wordmark').count()) === 1)
+  await two.locator('main').getByRole('button', { name: 'Indietro' }).click()
+  await two.waitForURL(`**/staff/${V}`)
+  check('wide settings: "Indietro" returns to the queue', true)
 
   section('13. "Esci" asks for confirmation (D32)')
   // A separate staff user: the sign-out revokes its session, the other sections still need theirs.
