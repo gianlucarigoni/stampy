@@ -1,4 +1,5 @@
 import { SQL, and, asc, desc, eq, exists, lte, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { db } from "../../db";
 import { cards, promotions, stampEvents, stampRequests, users, venues } from "../../db/schema";
 import { RequestStatus, StampRequest } from "../../db/types";
@@ -55,6 +56,8 @@ export type HistoryItem = {
   venueName: string;
   // nome del cliente (mai l'email); null se anonimizzato o mai impostato
   displayName: string | null;
+  // nome di chi ha approvato o rifiutato (mai email né id); null se in attesa, scaduta o senza nome (B53)
+  resolverDisplayName: string | null;
   status: RequestStatus;
   createdAt: Date;
   resolvedAt: Date | null;
@@ -325,6 +328,9 @@ export class RequestsService {
     const backwards = cursor?.direction === "p";
     const pageConds = cursor ? [...conds, after(cursor, backwards ? ">" : "<")] : conds;
 
+    // left join: le richieste in attesa e scadute non hanno `resolved_by`. Nessun filtro sulla membership
+    // (un ex membro resta chi ha gestito); l'anonimizzazione azzera già `display_name`.
+    const resolver = alias(users, "resolver");
     const fetched = await db
       .select({
         // testo UTC con microsecondi: è ciò che finisce nel cursore (un Date perderebbe i microsecondi)
@@ -333,6 +339,7 @@ export class RequestsService {
         publicCode: cards.publicCode,
         venueName: venues.name,
         displayName: users.displayName,
+        resolverDisplayName: resolver.displayName,
         status: stampRequests.status,
         createdAt: stampRequests.createdAt,
         resolvedAt: stampRequests.resolvedAt,
@@ -351,6 +358,7 @@ export class RequestsService {
       .innerJoin(cards, and(eq(cards.id, stampRequests.cardId), eq(cards.venueId, stampRequests.venueId)))
       .innerJoin(venues, eq(venues.id, stampRequests.venueId))
       .innerJoin(users, eq(users.id, cards.userId))
+      .leftJoin(resolver, eq(resolver.id, stampRequests.resolvedBy))
       .where(and(...pageConds))
       .orderBy(...(backwards ? [asc(stampRequests.createdAt), asc(stampRequests.id)] : [desc(stampRequests.createdAt), desc(stampRequests.id)]))
       .limit(limit);
@@ -381,6 +389,7 @@ export class RequestsService {
       publicCode: r.publicCode,
       venueName: r.venueName,
       displayName: r.displayName,
+      resolverDisplayName: r.resolverDisplayName,
       status: r.status,
       createdAt: r.createdAt,
       resolvedAt: r.resolvedAt,
