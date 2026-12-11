@@ -59,7 +59,7 @@ export const history = async (
     const { handledByMe, ...filters } = req.query;
     const handledBy = handledByMe === "true" ? requireAuth(req).user.id : undefined;
     const page = await requestsSrv.getHistory({ venueId: req.params.venueId }, { ...filters, handledBy });
-    res.status(200).json(historyPage(page));
+    res.status(200).json(historyPage(page, { withResolverName: true }));
   } catch (err) {
     next(err);
   }
