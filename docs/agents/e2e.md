@@ -25,6 +25,9 @@ E2E_APP_URL=http://localhost:<porta frontend> npm run e2e
   `stampy-frontend/e2e/shots/` del tuo worktree. È l'unica scrittura ammessa nella cartella principale: non toccare
   altro lì (gli snapshot `.yml` e i log di console che il server crea da solo restano, sono ignorati da git).
 
+- **Script lunghi in background**: un comando in primo piano viene interrotto al massimo dopo 10 minuti. Un giro che può
+  superarli (confronti di screenshot prima/dopo, `npm run e2e` insieme a `history.mjs`) va lanciato in background.
+
 ### Giro di riscaldamento
 
 Dopo ogni avvio (o riavvio) di `npm run dev`, Vite compila le pagine alla prima richiesta e il primo giro va spesso in

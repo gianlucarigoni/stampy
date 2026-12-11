@@ -35,7 +35,7 @@ DB="$(db_name_for "$ID")"
 
 mkdir -p "$SLOTS_DIR"
 exec 9>"$LOCK_FILE"
-flock -w 120 9 || die "un altro avvio è in corso da troppo tempo"
+flock -w 300 9 || die "un altro avvio è in corso da troppo tempo"
 
 # main aggiornato (solo fast-forward).
 CUR="$(git -C "$MAIN_ROOT" rev-parse --abbrev-ref HEAD)"
