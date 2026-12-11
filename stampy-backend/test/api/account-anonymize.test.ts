@@ -12,6 +12,8 @@ import { makeFixtures } from "../helpers/fixtures";
 const fx = makeFixtures("account-anon");
 let venue: string;
 let operatorId: string;
+// Eventi senza user_id: dopo l'anonimizzazione perdono anche l'hash e fx.cleanup() non li ritrova.
+const orphanEventIds: string[] = [];
 
 const userRow = async (id: string) =>
   (await pool.query(`SELECT email, display_name, anonymized_at FROM users WHERE id = $1`, [id])).rows[0];
@@ -56,6 +58,7 @@ beforeAll(async () => {
   operatorId = (await fx.newUser("operator")).id;
 });
 afterAll(async () => {
+  await pool.query(`DELETE FROM auth_events WHERE id = ANY($1)`, [orphanEventIds]);
   await fx.cleanup();
   await pool.end();
 });
@@ -142,13 +145,15 @@ describe("accountSrv.anonymizeUser", () => {
       const other = await fx.newUser("hash-other");
       const hashU = authEventsSrv.hashSubject(u.email);
       const hashOther = authEventsSrv.hashSubject(other.email);
-      await pool.query(
+      const inserted = await pool.query(
         `INSERT INTO auth_events (user_id, type, provider, subject_hash) VALUES
            ($1, 'login_success', 'email', $2),
            (NULL, 'otp_sent', 'email', $2),
-           ($3, 'login_success', 'email', $4)`,
+           ($3, 'login_success', 'email', $4)
+         RETURNING id, user_id`,
         [u.id, hashU, other.id, hashOther],
       );
+      orphanEventIds.push(...inserted.rows.filter((r) => r.user_id === null).map((r) => r.id as string));
 
       await anonymize(u.id);
 
