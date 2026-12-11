@@ -36,3 +36,19 @@ export const requireRole = (...allowed: MemberRole[]) => {
     }
   };
 };
+
+/**
+ * Parametro di query riservato agli owner del locale: chi non lo è riceve 403 appena lo invia,
+ * qualunque sia il valore. Va montato dopo `requireRole` e prima di `validate(query)`.
+ */
+export const requireOwnerForQuery = (param: string) => {
+  const owner = requireRole("owner");
+  return async <P = any, ResBody = any, ReqBody = any, ReqQuery = any>(
+    req: Request<P, ResBody, ReqBody, ReqQuery>,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    if ((req.query as Record<string, unknown>)[param] === undefined) return next();
+    await owner(req, res, next);
+  };
+};

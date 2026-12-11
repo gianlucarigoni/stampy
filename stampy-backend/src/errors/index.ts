@@ -5,6 +5,7 @@ import { googleEmailRejectedHandler } from "./google-email-rejected.error";
 import { genericErrorHandler } from "./generic";
 import { invalidCodeHandler } from "./invalid-code.error";
 import { invalidGoogleTokenHandler } from "./invalid-google-token.error";
+import { operatorNotFoundHandler } from "./operator-not-found.error";
 import { originNotAllowedHandler } from "./origin-not-allowed.error";
 import { promotionNotFoundHandler } from "./promotion-not-found.error";
 import { RequestNotFoundError, requestNotFoundHandler } from "./request-not-found.error";
@@ -22,6 +23,7 @@ export const errorHandlers = [
   promotionNotFoundHandler,
   requestNotFoundHandler,
   requestNotValidHandler,
+  operatorNotFoundHandler,
   routeNotFoundHandler,
   tryLaterHandler,
   invalidCodeHandler,

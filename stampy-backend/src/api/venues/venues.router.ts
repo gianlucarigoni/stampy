@@ -1,8 +1,9 @@
 import { Router } from "express";
 import { isAuthenticated } from "../../utils/middlewares/session.middleware";
 import { validate } from "../../utils/middlewares/validation.middleware";
-import { requireRole } from "../../utils/middlewares/membership.middleware";
+import { requireOwnerForQuery, requireRole } from "../../utils/middlewares/membership.middleware";
 import { confirmDTO, staffHistoryQueryDTO, staffRequestParamsDTO } from "./staff/staff.dto";
+import { operators } from "./operators/operators.controller";
 import { confirm, history, queue, reject } from "./staff/staff.controller";
 import { mine, visit, walletAdded } from "./venues.controller";
 import { venueIdDTO, visitQueryDTO } from "./venues.dto";
@@ -19,12 +20,16 @@ router.post("/:venueId/card/wallet-added", isAuthenticated, validate(venueIdDTO,
 // --- staff: solo owner/staff del locale, mai ruoli presi da body o sessione ---
 router.get("/:venueId/requests", isAuthenticated, requireRole("owner", "staff"), validate(venueIdDTO, "params"), queue);
 
+// chi ha gestito richieste del locale: solo owner, è l'unica risposta con l'email di altri utenti
+router.get("/:venueId/operators", isAuthenticated, requireRole("owner"), validate(venueIdDTO, "params"), operators);
+
 // storico: stessa regola della coda; la rotta fissa va prima di `/requests/:requestId/...`
 router.get(
   "/:venueId/requests/history",
   isAuthenticated,
   requireRole("owner", "staff"),
   validate(venueIdDTO, "params"),
+  requireOwnerForQuery("operatorId"),
   validate(staffHistoryQueryDTO, "query"),
   history,
 );
