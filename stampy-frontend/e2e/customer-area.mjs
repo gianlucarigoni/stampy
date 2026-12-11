@@ -21,7 +21,7 @@ const menuEntries = (page) =>
 
 let browser
 const TARGETS = 'main button, main a, header button, header nav a, dialog button'
-// T11: measure only a settled page. A target sized by its image (the Wallet badge: `height: auto`, max 48 px) is only
+// T11: measure only a settled page. A target sized by its image (the Wallet badge: `height: auto`) is only
 // its 8 px padding on each side until the SVG has loaded, so wait until every image inside a target is done (loaded or
 // failed: a broken one must still be measured, small) and the targets' boxes are the same on two consecutive frames.
 // The predicate runs once per frame (polling 'raf') and must be synchronous: a returned Promise is truthy and would end
