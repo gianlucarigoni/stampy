@@ -1,10 +1,26 @@
 // Customer area (F10): /scan, the visit page (two steps, return from Wallet, bad link), the Profile name flow and the
-// confirmation of "Esci" (D32). 360 px, both themes; no horizontal scroll, targets >= 44 px.
-//   E2E_APP_URL=http://localhost:<web port> node e2e/customer-area.mjs
+// confirmation of "Esci" (D32). Both themes; no horizontal scroll, targets >= 44 px.
+// Width: 360 px, or E2E_WIDTH (T15). From 768 the header shows the entries as links, below they are in the «Menu».
+//   E2E_APP_URL=http://localhost:<web port> [E2E_WIDTH=1180] node e2e/customer-area.mjs
 import { APP, check, createFixtures, finish, newUser, openBrowser, pageFor, psql, section } from './lib.mjs'
 
+const WIDTH = Number(process.env.E2E_WIDTH || 360)
+if (!Number.isInteger(WIDTH) || WIDTH <= 0) throw new Error(`E2E_WIDTH must be a width in px, got "${process.env.E2E_WIDTH}"`)
+const WIDE = WIDTH >= 768 // `TABLET_UP` (48em) of the app
+const VIEWPORT = { width: WIDTH, height: 800 }
+
+// The header entries: dropdown items of the «Menu» below 768, links and «Esci» in the bar from 768.
+const openMenu = async (page) => {
+  if (!WIDE) await page.getByRole('button', { name: 'Menu' }).click()
+}
+// From 768 only the rendered entries count; between 768 and 992 staff labels are visually hidden, hence `textContent`.
+const menuEntries = (page) =>
+  WIDE
+    ? page.locator('header nav .app-nav-item').evaluateAll((els) => els.filter((e) => e.getClientRects().length > 0).map((e) => e.querySelector('span')?.textContent.trim()))
+    : page.locator('#app-menu .dropdown-item').allInnerTexts().then((t) => t.map((x) => x.trim()))
+
 let browser
-const TARGETS = 'main button, main a, header button, dialog button'
+const TARGETS = 'main button, main a, header button, header nav a, dialog button'
 // T11: measure only a settled page. A target sized by its image (the Wallet badge: `height: auto`, max 48 px) is only
 // its 8 px padding on each side until the SVG has loaded, so wait until every image inside a target is done (loaded or
 // failed: a broken one must still be measured, small) and the targets' boxes are the same on two consecutive frames.
@@ -43,9 +59,9 @@ try {
   const fx = createFixtures(0)
   browser = await openBrowser()
   for (const scheme of ['light', 'dark']) {
-    section(`360 px, ${scheme}`)
+    section(`${WIDTH} px, ${scheme}`)
     const user = newUser(`area-${scheme}`)
-    const page = await pageFor(browser, user.token, { width: 360, height: 800 })
+    const page = await pageFor(browser, user.token, VIEWPORT)
     await page.emulateMedia({ colorScheme: scheme })
     await page.route('https://pay.google.com/**', (r) => r.abort()) // the save link opens in a new tab: no network
 
@@ -68,7 +84,7 @@ try {
     // F23: "Richiedi di nuovo" only when /r/:id was entered from the visit flow (router state): a reload keeps it,
     // a new tab (no state) does not show it. Its own customer: `user` must keep a card with no requests (F27 below).
     const visitor = newUser(`area-f23-${scheme}`)
-    const vpage = await pageFor(browser, visitor.token, { width: 360, height: 800 })
+    const vpage = await pageFor(browser, visitor.token, VIEWPORT)
     await vpage.emulateMedia({ colorScheme: scheme })
     await vpage.route('https://pay.google.com/**', (r) => r.abort())
     await vpage.goto(`${APP}/v/${fx.venueId}`)
@@ -84,7 +100,7 @@ try {
     await vpage.reload()
     await vpage.getByText('Richiesta non confermata').waitFor()
     check('from the visit, after a reload: "Richiedi di nuovo" still there', (await vpage.getByRole('button', { name: 'Richiedi di nuovo' }).count()) === 1)
-    const tab = await pageFor(browser, visitor.token, { width: 360, height: 800 })
+    const tab = await pageFor(browser, visitor.token, VIEWPORT)
     await tab.goto(`${APP}/r/${reqId}`)
     await tab.getByText('Richiesta non confermata').waitFor()
     check('same request in a new tab: no "Richiedi di nuovo"', (await tab.getByRole('button', { name: 'Richiedi di nuovo' }).count()) === 0 && (await tab.getByText('Avvicina di nuovo il telefono al tag del locale').count()) === 1)
@@ -136,8 +152,9 @@ try {
     check('profile: saved line stays, new name in the header, focus back on the pencil', (await page.getByRole('heading', { level: 1, name: 'Marta Conti' }).count()) === 1 && (await page.evaluate(() => document.activeElement?.getAttribute('aria-label'))) === 'Modifica nome')
 
     // Menu: Profilo · Impostazioni · Esci
-    await page.getByRole('button', { name: 'Menu' }).click()
-    check('customer menu: Profilo, Impostazioni, Esci (no history entry)', JSON.stringify(await page.locator('#app-menu .dropdown-item').allInnerTexts().then((t) => t.map((x) => x.trim()))) === JSON.stringify(['Profilo', 'Impostazioni', 'Esci']))
+    await openMenu(page)
+    const entries = await menuEntries(page)
+    check('customer menu: Profilo, Impostazioni, Esci (no history entry)', JSON.stringify(entries) === JSON.stringify(['Profilo', 'Impostazioni', 'Esci']), JSON.stringify(entries))
     await audit(page, 'menu')
     await page.getByRole('link', { name: 'Impostazioni', exact: true }).click()
     await page.getByRole('heading', { level: 1, name: 'Impostazioni' }).waitFor()
@@ -160,14 +177,14 @@ try {
     await page.goto(`${APP}/profile`)
     await pencil.waitFor()
 
-    await page.getByRole('button', { name: 'Menu' }).click()
+    await openMenu(page)
     await page.getByRole('button', { name: 'Esci' }).click()
     await page.locator('dialog[open]').waitFor()
     check('sign-out asks first; focus on the safe button "Resta connesso"', await page.evaluate(() => document.activeElement?.textContent?.trim() === 'Resta connesso'))
     await page.keyboard.press('Escape')
     await page.waitForTimeout(250)
     check('Esc keeps the user logged in', page.url().includes('/profile') && (await page.locator('dialog[open]').count()) === 0)
-    await page.getByRole('button', { name: 'Menu' }).click()
+    await openMenu(page)
     await page.getByRole('button', { name: 'Esci' }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Esci' }).click()
     await page.waitForURL(/\/login/)
@@ -175,11 +192,14 @@ try {
   }
 
   section('Staff menu (inside a venue)')
-  const staffPage = await pageFor(browser, fx.staff.token, { width: 360, height: 800 })
+  const staffPage = await pageFor(browser, fx.staff.token, VIEWPORT)
   await staffPage.goto(`${APP}/staff/${fx.venueId}`)
-  await staffPage.getByRole('button', { name: 'Menu' }).click()
+  await openMenu(staffPage)
   await staffPage.getByRole('link', { name: 'Storico locale' }).waitFor()
-  check('staff menu: Profilo, Storico locale, Impostazioni, Esci', JSON.stringify(await staffPage.locator('#app-menu .dropdown-item').allInnerTexts().then((t) => t.map((x) => x.trim()))) === JSON.stringify(['Profilo', 'Storico locale', 'Impostazioni', 'Esci']))
+  // From 768 the bar also has «Coda», and «Storico locale» sits next to it on the left.
+  const staffWant = WIDE ? ['Coda', 'Storico locale', 'Profilo', 'Impostazioni', 'Esci'] : ['Profilo', 'Storico locale', 'Impostazioni', 'Esci']
+  const staffEntries = await menuEntries(staffPage)
+  check(`staff menu: ${staffWant.join(', ')}`, JSON.stringify(staffEntries) === JSON.stringify(staffWant), JSON.stringify(staffEntries))
   await staffPage.getByRole('link', { name: 'Impostazioni', exact: true }).click()
   await staffPage.getByText('non può essere eliminato da qui').waitFor()
   check('staff settings: no delete button, a warning instead', (await staffPage.getByRole('link', { name: 'Elimina account' }).count()) === 0)
