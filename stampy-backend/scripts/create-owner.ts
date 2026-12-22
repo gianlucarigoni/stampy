@@ -1,8 +1,10 @@
 /**
  * Crea (o promuove) il primo `owner` di un locale.
  *
- * Esecuzione (solo sviluppo/amministrazione, DB raggiungibile):
- *   npx tsx --env-file=.env scripts/create-owner.ts <email> <slug> [--force]
+ * Esecuzione (solo sviluppo/amministrazione, DB raggiungibile, dalla cartella stampy-backend):
+ *   ./node_modules/.bin/tsx --env-file=.env scripts/create-owner.ts <email> <slug> [--force]
+ *
+ * Niente `npx`: con loglevel notice ristampa la riga di comando (email compresa).
  *
  * Perché serve: il seed non crea righe in `venue_members` e un locale senza owner
  * non è usabile dallo staff. L'utente deve esistere già: la prova di possesso
@@ -21,7 +23,7 @@ import { users, venueMembers, venues } from "../src/db/schema";
 
 function usage(message: string): never {
   console.error(message);
-  console.error("Uso: npx tsx --env-file=.env scripts/create-owner.ts <email> <slug> [--force]");
+  console.error("Uso: ./node_modules/.bin/tsx --env-file=.env scripts/create-owner.ts <email> <slug> [--force]");
   process.exit(1);
 }
 

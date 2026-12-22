@@ -50,7 +50,11 @@ const closeAll = btn('secondary', 'Chiudi tutti', { h: 48 });
 
 // storico
 const stChip = { ok: chip('ok', 'Approvata', 'check-circle'), exp: chip('neutral', 'Scaduta', 'clock', { fill: false }), no: chip('warn', 'Non confermata', 'x-circle'), prize: chip('prize', 'Premio', 'gift') };
-const hrow = (tm, code, dt, chipHtml, prz = false) => `<div class="hrow ${prz ? 'prz' : ''}"><div class="tm">${tm}</div><div class="mid"><div class="code">${code}</div><div class="dt">${dt}</div></div>${chipHtml}</div>`;
+// F46: come RequestHistory.vue su telefono — codice (e chevron) sulla prima riga, chip accanto a «nome · dettaglio» (senza nome: solo il dettaglio).
+// Approvate e Non confermate si aprono (F50: chevron), le altre tengono la colonna
+const hrow = (tm, code, dt, chipHtml, { prz = false, open = true } = {}) => `<div class="hrow ${prz ? 'prz' : ''}" ${open ? 'data-tap data-h="56"' : ''} style="display:grid;grid-template-columns:44px minmax(0,1fr) auto 20px;column-gap:12px;row-gap:4px"><div class="tm" style="grid-area:1/1/3/2">${tm}</div><div class="code" style="grid-area:1/2/2/4">${code}</div><div class="dt" style="grid-area:2/2">${dt}</div><div style="grid-area:2/3/3/5;justify-self:end;align-self:start">${chipHtml}</div>${open ? `<span style="grid-area:1/4;color:var(--text2)">${ic('caret-down', 20)}</span>` : ''}</div>`;
+// F25: interruttore «Gestita da me» (AppSwitch), spento; solo per chi è `staff` in un locale con più di un membro
+const mineSw = `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px" data-tap data-h="48"><b style="font:700 16px/1.2 Figtree">Gestita da me</b><span aria-hidden="true" style="position:relative;flex:none;width:52px;height:32px;border:2px solid var(--field);border-radius:99px;background:var(--surface)"><i style="position:absolute;top:4px;left:4px;width:20px;height:20px;border-radius:50%;background:var(--field)"></i></span></div>`;
 const day = (t) => `<div class="dayh">${t}</div>`;
 const filtersRow = (n, open, tot) => `<div class="filters">${btn('secondary', `Filtri${n ? ' · ' + n : ''}`, { icon: open ? 'caret-up' : 'caret-down', h: 44 }).replace('btn secondary', `btn secondary ${open ? 'open' : ''}`)}${n ? btn('link', 'Azzera') : ''}<span class="grow"></span><span class="muted" role="status" style="font-size:14px">${tot}</span></div>`;
 const sel = (label, val) => `<div class="field"><div class="lbl">${label}</div><div class="inp sel" data-tap data-h="52"><span>${val}</span>${ic('caret-down', 20)}</div></div>`;
@@ -85,12 +89,12 @@ ${mini('Minimo: − non sbiadisce, resta leggibile', `<article class="qcm">${ste
   S('Q10', () => `${shell(`${bar()}${list(qcard(Q.b), qcard(Q.c))}`, { open: true, clip: true })}${menuStaff}`),
   S('Q11', () => `${header()}<main class="page" style="padding-top:36px">${emptyPage({ icon: 'warning-circle', title: 'Non sei autorizzato', text: 'Non sei autorizzato a gestire questo locale.', actions: btn('primary', 'I tuoi locali') })}</main>`),
   S('SH01', () => shell(`${shead}${filtersRow(0, false, '46 richieste')}
-${day('Oggi')}${card(`${hrow('14:14', '44EE-7A5B', '2 timbri', stChip.ok)}${hrow('11:02', 'YG4G-2QN2', 'Premio riscattato · Caffè gratis', stChip.prize, true)}`, 'pad0')}
-${day('Ieri')}${card(`${hrow('18:05', '9Q23-TSZG', '1 timbro', stChip.ok)}${hrow('12:30', 'K7M4-9Q2X', 'Nessun timbro', stChip.exp)}${hrow('10:15', 'R3T8-2LNA', 'Nessun timbro', stChip.no)}`, 'pad0')}`, { clip: true, back: true })),
+${day('Oggi')}${card(`${hrow('14:14', '44EE-7A5B', 'Marta Conti · 2 timbri', stChip.ok)}${hrow('11:02', 'YG4G-2QN2', '<b>Premio riscattato: Caffè gratis</b>', stChip.prize, { prz: true })}`, 'pad0')}
+${day('Ieri')}${card(`${hrow('18:05', '9Q23-TSZG', 'Giulia Ferri · 1 timbro', stChip.ok)}${hrow('12:30', 'K7M4-9Q2X', 'Luca Bianchi · Nessun timbro', stChip.exp, { open: false })}${hrow('10:15', 'R3T8-2LNA', 'Paolo Neri · Nessun timbro', stChip.no)}`, 'pad0')}`, { clip: true, back: true })),
   S('SH02', () => shell(`${shead}${filtersRow(2, true, '9 richieste')}
 <div class="row" style="flex-wrap:wrap"><span class="chipx">Esito: Approvate<button class="xbtn" aria-label="Rimuovi filtro" data-tap>${ic('x', 18)}</button></span><span class="chipx">Dal 1 ott<button class="xbtn" aria-label="Rimuovi filtro" data-tap>${ic('x', 18)}</button></span></div>
-${card(`<div class="stack g12">${sel('Esito', 'Approvate')}<div class="fgrid">${half('Timbri · Min', '1')}${half('Max', '')}</div><div class="fgrid">${half('Dal', '01/10/2026')}${half('Al', '')}</div></div>`)}`, { back: true })),
+${card(`<div class="stack g12">${sel('Esito', 'Approvate')}${mineSw}<div class="fgrid">${half('Timbri · Min', '1')}${half('Max', '')}</div><div class="fgrid">${half('Dal', '01/10/2026')}${half('Al', '')}</div></div>`)}`, { back: true })),
   S('SH03', () => shell(`${shead}${filtersRow(1, true, '0 richieste')}
-${card(`<div class="stack g12">${sel('Esito', 'Rifiutate')}<div class="fgrid">${half('Dal', '25/11/2026')}${half('Al', '26/11/2026')}</div></div>`)}
+${card(`<div class="stack g12">${sel('Esito', 'Non confermate')}${mineSw}<div class="fgrid">${half('Dal', '25/11/2026')}${half('Al', '26/11/2026')}</div></div>`)}
 ${card(emptyPage({ icon: 'funnel', title: 'Nessun risultato', text: 'Nessun risultato con questi filtri.', actions: btn('secondary', 'Azzera filtri') }))}`, { back: true })),
 ];

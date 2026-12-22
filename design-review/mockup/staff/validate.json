@@ -239,7 +239,7 @@
   "fail": [],
   "contrasts": 27,
   "minContrast": 5.85,
-  "targets": 4,
+  "targets": 8,
   "texts": 27
  },
  {
@@ -248,43 +248,43 @@
   "fail": [],
   "contrasts": 27,
   "minContrast": 6.14,
-  "targets": 4,
+  "targets": 8,
   "texts": 27
  },
  {
   "id": "SH02-light",
   "name": "SH02 · Storico del locale · filtri aperti · chiaro",
   "fail": [],
-  "contrasts": 18,
+  "contrasts": 19,
   "minContrast": 5.05,
-  "targets": 12,
-  "texts": 18
+  "targets": 13,
+  "texts": 19
  },
  {
   "id": "SH02-dark",
   "name": "SH02 · Storico del locale · filtri aperti · scuro",
   "fail": [],
-  "contrasts": 18,
+  "contrasts": 19,
   "minContrast": 7,
-  "targets": 12,
-  "texts": 18
+  "targets": 13,
+  "texts": 19
  },
  {
   "id": "SH03-light",
   "name": "SH03 · Storico del locale · vuoto con filtri · chiaro",
   "fail": [],
-  "contrasts": 15,
+  "contrasts": 16,
   "minContrast": 5.05,
-  "targets": 9,
-  "texts": 15
+  "targets": 10,
+  "texts": 16
  },
  {
   "id": "SH03-dark",
   "name": "SH03 · Storico del locale · vuoto con filtri · scuro",
   "fail": [],
-  "contrasts": 15,
+  "contrasts": 16,
   "minContrast": 7,
-  "targets": 9,
-  "texts": 15
+  "targets": 10,
+  "texts": 16
  }
 ]
