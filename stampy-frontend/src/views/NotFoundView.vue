@@ -9,7 +9,7 @@ import AppEmptyState from '@/components/ui/AppEmptyState.vue'
     <AppHeader />
     <main id="main" tabindex="-1" class="app-main app-main-login">
       <AppEmptyState icon="compass" title="Pagina non trovata">
-        <p>Controlla il link, oppure avvicina di nuovo il telefono al tag.</p>
+        <p>Controlla il link, oppure avvicina il telefono al tag o inquadra il QR.</p>
         <template #actions>
           <AppButton :to="{ path: '/' }">Vai alla pagina iniziale</AppButton>
         </template>

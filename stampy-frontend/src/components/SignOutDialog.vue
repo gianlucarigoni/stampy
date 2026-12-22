@@ -23,7 +23,7 @@ watch(
   <dialog ref="dialog" class="signout-dialog" aria-labelledby="signout-title" @cancel.prevent="emit('cancel')" @click.self="emit('cancel')">
     <div class="d-grid gap-3">
       <h2 id="signout-title" class="h5 mb-0">Vuoi uscire?</h2>
-      <p class="mb-0 text-body-secondary">Per rientrare ti servirà un nuovo codice via email.</p>
+      <p class="mb-0 text-body-secondary">Per rientrare dovrai accedere di nuovo.</p>
       <AppButton compact @click="emit('cancel')">Resta connesso</AppButton>
       <AppButton compact variant="secondary" :busy="busy" busy-label="Esco…" @click="emit('confirm')">Esci</AppButton>
     </div>

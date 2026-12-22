@@ -118,7 +118,7 @@ try {
   check('pending: code in groups of 4, copy text without separator', /^[A-Z0-9]{4}[A-Z0-9]{4}$/.test(((await cust.locator('.public-code').first().innerText()).replace(/\s+/g, ''))))
   check('pending: no venue branding on the request card (D16)', (await cust.locator('.brand-card').count()) === 0)
   check('staff confirms 2 products', (await staffCall(cReqPlain, 'confirm', { stamps: 2 })).status === 200)
-  await cust.getByText('Richiesta approvata').first().waitFor({ timeout: 8000 })
+  await cust.getByText('Richiesta confermata').first().waitFor({ timeout: 8000 })
   check('shows "+2 timbri"', (await cust.locator('.plus-line').innerText()).replace(/\s+/g, ' ').includes('+2 timbri'))
   check('one "new" stamp for each confirmed stamp', (await cust.locator('.stamp-mark.is-fresh').count()) === 2)
   check('card says 2 su 5', await cust.getByText('ne mancano 3').isVisible())
@@ -126,7 +126,7 @@ try {
   check('no reward dialog', !(await dialogOpen(cust)))
   check('DB: card at 2', cardCount(cPlain.id, fx.venueId) === 2)
   await cust.reload()
-  await cust.getByText('Richiesta approvata').first().waitFor()
+  await cust.getByText('Richiesta confermata').first().waitFor()
   check('after a reload nothing is animated as new', (await cust.locator('.stamp-mark.is-fresh').count()) === 0)
 
   section('Customer: rejected request')
@@ -137,8 +137,8 @@ try {
   await staffCall(cReqRejected, 'reject')
   await rej.getByText('Richiesta non confermata').first().waitFor({ timeout: 8000 })
   // The tab never went through /v/:venueId, so the venue is unknown: the page asks to tap the tag again (B15).
-  check('says nothing was added and how to ask again', (await rej.getByText('Nessun timbro aggiunto').count()) === 1 && (await rej.getByText(/Avvicina di nuovo il telefono/).count()) === 1)
-  check('no approval text, no dialog', (await rej.getByText('Richiesta approvata').count()) === 0 && !(await dialogOpen(rej)))
+  check('says nothing was added and how to ask again', (await rej.getByText('Nessun timbro aggiunto').count()) === 1 && (await rej.getByText(/Per una nuova richiesta avvicina il telefono/).count()) === 1)
+  check('no approval text, no dialog', (await rej.getByText('Richiesta confermata').count()) === 0 && !(await dialogOpen(rej)))
 
   section('Customer: prize dialog')
   const cReqReward = await openRequest(fx.venueId, cReward)
@@ -150,7 +150,7 @@ try {
   await rp.getByRole('dialog').waitFor({ timeout: 8000 }) // picked up by the 2 s polling
   const dlg = rp.getByRole('dialog')
   const dlgText = await dlg.innerText()
-  check('dialog names the real reward and says "Sbloccato"', /Caffè E2E Sbloccato!/.test(dlgText), dlgText)
+  check('dialog names the real reward and says "Hai sbloccato"', /Hai sbloccato: Caffè E2E!/.test(dlgText), dlgText)
   check('dialog: "mostra questa schermata" is gone (D12)', !/mostra questa schermata/i.test(dlgText), dlgText)
   check('dialog is labelled', (await dlg.getAttribute('aria-labelledby')) === 'reward-title')
   check('focus starts on "Perfetto"', await rp.evaluate(() => document.activeElement?.textContent?.trim() === 'Perfetto'))
@@ -169,7 +169,7 @@ try {
   check('"Perfetto" closes the dialog', !(await dialogOpen(rp)))
   check('the prize trace stays: "Premio riscattato: Caffè E2E"', await rp.getByText('Premio riscattato: Caffè E2E').isVisible())
   await rp.reload()
-  await rp.getByText('Richiesta approvata').first().waitFor()
+  await rp.getByText('Richiesta confermata').first().waitFor()
   await rp.waitForTimeout(500)
   check('reload after dismissal: no dialog, trace and approval still there', !(await dialogOpen(rp)) && (await rp.getByText('Premio riscattato: Caffè E2E').count()) === 1)
   check('DB: reward consumed, card at 0', cardCount(cReward.id, fx.venueId) === 0 && (await eventsOf(cReqReward)) === 'redeem:1')
@@ -184,7 +184,7 @@ try {
   await ep.waitForTimeout(300)
   check('Esc closes the dialog', !(await dialogOpen(ep)))
   await ep.reload()
-  await ep.getByText('Richiesta approvata').first().waitFor()
+  await ep.getByText('Richiesta confermata').first().waitFor()
   await ep.waitForTimeout(500)
   check('after Esc and reload it does not reappear', !(await dialogOpen(ep)))
 
@@ -197,7 +197,7 @@ try {
   await rm.getByText('Premio disponibile').waitFor()
   await staffCall(cReqRm, 'confirm', { stamps: 3 }) // reward + 2 stamps
   await rm.getByRole('dialog').waitFor({ timeout: 8000 })
-  check('no confetti, same prize block', (await rm.locator('.conf').evaluate((e) => getComputedStyle(e).display)) === 'none' && /Caffè E2E Sbloccato!/.test(await rm.getByRole('dialog').innerText()))
+  check('no confetti, same prize block', (await rm.locator('.conf').evaluate((e) => getComputedStyle(e).display)) === 'none' && /Hai sbloccato: Caffè E2E!/.test(await rm.getByRole('dialog').innerText()))
   check('stamps are "new" but do not move (animation none)', (await rm.locator('.stamp-mark.is-fresh .stamp-body').first().evaluate((e) => getComputedStyle(e).animationName)) === 'none')
   check('no horizontal overflow (reduced motion)', !(await overflow(rm)))
 } catch (e) {

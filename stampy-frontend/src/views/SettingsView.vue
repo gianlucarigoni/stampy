@@ -48,7 +48,7 @@ onMounted(async () => {
     <EditNameDialog :open="editing" @close="onNameClosed" />
 
     <AppCard v-if="isMember !== null">
-      <h2 class="h2 mb-2">Elimina account</h2>
+      <h2 class="h2 mb-2">Account</h2>
       <AppAlert v-if="isMember" type="warning">Questo account gestisce un locale e non può essere eliminato da qui.</AppAlert>
       <AppButton v-else variant="danger-outline" :to="{ name: 'delete-account' }">Elimina account</AppButton>
     </AppCard>

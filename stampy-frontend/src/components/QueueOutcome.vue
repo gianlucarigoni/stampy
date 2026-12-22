@@ -49,7 +49,7 @@ const customer = computed(() => props.item.displayName)
         <AppChip variant="prize" icon="gift-fill">{{ state.outcome.rewards === 1 ? 'Premio' : `${state.outcome.rewards} premi` }}</AppChip>
         <strong class="ms-2">Consegna: {{ state.outcome.reward }}</strong>
       </p>
-      <p v-if="state.outcome.rewardReady" class="mt-2 mb-0 fw-bold">Premio disponibile alla prossima visita</p>
+      <p v-if="state.outcome.rewardReady" class="mt-2 mb-0 fw-bold">Card piena: premio alla prossima richiesta</p>
     </AppAlert>
     <AppAlert
       v-else

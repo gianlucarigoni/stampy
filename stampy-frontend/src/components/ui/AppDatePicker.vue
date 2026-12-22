@@ -6,7 +6,7 @@ import { computed, nextTick, ref } from 'vue'
 import AppButton from './AppButton.vue'
 import AppIcon from './AppIcon.vue'
 
-const props = defineProps<{ label: string; id: string; min?: string; max?: string; invalid?: boolean; describedby?: string }>()
+const props = defineProps<{ label: string; id: string; min?: string; max?: string; invalid?: boolean; describedby?: string; group?: string }>()
 const model = defineModel<string>({ default: '' })
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -86,7 +86,7 @@ async function onKey(e: KeyboardEvent) {
 <template>
   <div class="app-date">
     <button :id="id" type="button" class="app-date-btn" :class="{ 'is-invalid': invalid }" aria-haspopup="dialog" :aria-expanded="isOpen" :data-value="model" :aria-describedby="describedby" @click="open">
-      <span class="app-date-label">{{ label }}</span>
+      <span class="app-date-label"><span v-if="group" class="visually-hidden">{{ group }}, </span>{{ label }}</span>
       <span class="app-date-value">{{ shown }}</span>
       <AppIcon name="calendar-blank" :size="20" class="app-date-icon" />
     </button>

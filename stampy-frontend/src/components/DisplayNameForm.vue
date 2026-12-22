@@ -84,7 +84,7 @@ async function submit() {
       id="display-name"
       ref="field"
       v-model="name"
-      label="Il tuo nome"
+      label="Nome o soprannome"
       :hint="`Da ${NAME_MIN} a ${NAME_MAX} caratteri.`"
       :error="error"
       :busy="busy"

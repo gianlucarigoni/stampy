@@ -49,7 +49,7 @@ const waitKind = ref<'send' | 'confirm'>('send')
 const waiting = computed(() => waitSeconds.value > 0)
 const waitHintText = computed(() => `Aspetta ancora ${waitMinutes(waitSeconds.value)}`)
 const sendLabel = computed(() =>
-  waiting.value && waitKind.value === 'send' ? `Riprova tra ${waitMinutes(waitSeconds.value)}` : 'Continua: invia il codice',
+  waiting.value && waitKind.value === 'send' ? `Riprova tra ${waitMinutes(waitSeconds.value)}` : 'Invia il codice di conferma',
 )
 const confirmWaiting = computed(() => waiting.value && waitKind.value === 'confirm')
 const retryLabel = computed(() => `Riprova tra ${waitMinutes(waitSeconds.value)}`)
@@ -91,7 +91,7 @@ function showCodeError(err: unknown) {
       codeDead.value = true
       resetWait()
       code.value = ''
-      fieldError.value = 'Codice non valido. Hai finito i tentativi: richiedi un nuovo codice.'
+      fieldError.value = 'Hai finito i tentativi. Richiedi un nuovo codice.'
     } else {
       fieldError.value = `Codice non valido. ${left === 1 ? 'Ultimo tentativo' : `Ti restano ${left} tentativi`}.`
     }
@@ -202,11 +202,11 @@ watch(code, (value) => {
     </template>
 
     <template v-else-if="!challengeId">
-      <!-- Wording of the warning is unchanged until it is validated (D18, B24): only the layout follows 21 §5.3. -->
-      <AppAlert type="warning" title="Non si può annullare.">
-        Se continui tutti i dati dell'account vengono eliminati, comprese le card dei tuoi posti preferiti
+      <!-- Wording approved by the owner (F31); still to be validated by a lawyer (D18, B23, B24). -->
+      <AppAlert type="warning" title="Non si può annullare">
+        Se continui, rimuoviamo i tuoi dati personali (email e nome) e le tue card non saranno più accessibili. I timbri passati restano nei registri dei locali, senza collegamento a te.
       </AppAlert>
-      <p class="text-body-emphasis">Per motivi sicurezza dovrai confermare l'operazione tramite un codice che ti verrà inviato via email.</p>
+      <p class="text-body-emphasis">Per sicurezza ti mandiamo un codice via email: ti servirà per confermare.</p>
 
       <AppAlert v-if="error" type="error" :title="error.title">{{ error.text }}</AppAlert>
       <RateLimitAlert v-if="waiting" :seconds="waitSeconds" />
@@ -242,7 +242,7 @@ watch(code, (value) => {
           ref="codeField"
           :model-value="codeDead ? 'Codice non più valido' : code"
           label="Codice a 6 cifre"
-          hint="Qui il codice non si invia da solo."
+          hint="Scrivi le 6 cifre, poi conferma con il pulsante qui sotto."
           :error="fieldError"
           :dead="codeDead"
           :code="!codeDead"
