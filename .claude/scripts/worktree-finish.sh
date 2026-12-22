@@ -41,7 +41,9 @@ echo "▶ attendo il turno per il merge…"; flock -w 900 9 || die "lock di merg
 # 3. main aggiornato, poi main dentro il branch: la verifica gira sulla base reale.
 [ "$(git -C "$MAIN_ROOT" rev-parse --abbrev-ref HEAD)" = "main" ] || die "la cartella principale non è su main"
 [ -z "$(git -C "$MAIN_ROOT" status --porcelain --untracked-files=no)" ] || die "la cartella principale ha modifiche non committate"
-git -C "$MAIN_ROOT" pull --ff-only -q || die "git pull non è un fast-forward: fermati e chiedi al proprietario"
+# Non `git pull`: passa da FETCH_HEAD, che un fetch in contemporanea (es. l'editor) riempie di righe doppie.
+{ git -C "$MAIN_ROOT" fetch -q origin main && git -C "$MAIN_ROOT" merge --ff-only -q origin/main; } \
+  || die "aggiornamento di main fallito (fetch, o non è un fast-forward): fermati e chiedi al proprietario"
 
 conflict() {
   echo "✘ CONFLITTI in $1. main non è cambiato; worktree, database e issue restano come sono (l'eventuale commit resta sul branch)." >&2

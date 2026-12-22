@@ -40,7 +40,9 @@ flock -w 300 9 || die "un altro avvio è in corso da troppo tempo"
 # main aggiornato (solo fast-forward).
 CUR="$(git -C "$MAIN_ROOT" rev-parse --abbrev-ref HEAD)"
 [ "$CUR" = "main" ] || die "la cartella principale è su '$CUR', non su main: riportala su main"
-git -C "$MAIN_ROOT" pull --ff-only -q || die "git pull non è un fast-forward: fermati e chiedi al proprietario"
+# Non `git pull`: passa da FETCH_HEAD, che un fetch in contemporanea (es. l'editor) riempie di righe doppie.
+{ git -C "$MAIN_ROOT" fetch -q origin main && git -C "$MAIN_ROOT" merge --ff-only -q origin/main; } \
+  || die "aggiornamento di main fallito (fetch, o non è un fast-forward): fermati e chiedi al proprietario"
 
 # Slot libero: nessun file di slot e porte libere.
 SLOT=""
