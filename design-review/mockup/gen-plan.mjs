@@ -1,4 +1,5 @@
 // gen-plan.mjs · rigenera context/40-mockup-plan.md e MOCKUP-INDEX.md da plan-data.mjs + <flusso>/validate.json + figma.json
+// (le sezioni tablet e desktop di MOCKUP-INDEX.md da tablet/index-rows.md e desktop/index-rows.md)
 // figma.json: { "<flusso>": { "fileUrl": "...", "batches": [ { "page": "nome pagina", "nodeIds": ["1:2", ...] }, ... ] } }
 import fs from 'node:fs';
 import path from 'node:path';
@@ -46,14 +47,41 @@ ${FLOWS.map(f => `## Flusso \`${f}\`\n\n${head}\n${rows.filter(r => r.flow === f
 `;
 fs.writeFileSync(path.join(root, 'context/40-mockup-plan.md'), plan);
 
+// Note scritte a mano: vivono qui perché MOCKUP-INDEX.md si rigenera per intero.
+const NOTE = `> **Staff Q01–Q10 aggiornati con F41 (2026-12-03)** al codice di oggi (QueueCard e StaffQueueView dopo F11, F28, F29; Q07 sostituita); header e menu (Q10, Q11, SH01–SH03) con F43. **Figma non si aggiorna più** (decisione del proprietario, 2026-12-03): in tutto l'indice (anche tablet e desktop) i link Figma restano a versioni vecchie e non fanno fede; fanno fede i sorgenti \`mockup/<flusso>/<flusso>.mjs\` e i documenti in \`context/\`. Dettagli in \`context/40-mockup-staff.md\`.`;
+// Tablet e desktop: le righe le scrive tablet/plan.mjs in <target>/index-rows.md.
+const EXTRA = [
+  ['tablet', `## Frame tablet (chat 15, 820×1180; verifica 1180×820)
+
+> **Aggiornati con F39 (2026-12-02)** al codice di oggi: 64 frame (aggiunti Q12, SH04, I01, H02). Lo «stato lavoro» importato in Figma si riferisce alla **versione precedente** del frame: i frame cambiati vanno reimportati. Dettagli in \`context/50-responsive-spec.md\` §0.
+
+Generato da \`mockup/tablet/plan.mjs\`. 56 frame: **16 importati** in Figma (accesso, cliente, prima versione), **6 nuovi non importati** (N01-N03), **34 validati ma non importati** (staff: limite di chiamate Figma Starter). Pagina Figma «Tablet» (nodo \`206:14\`). Per l'inserimento manuale: PNG a scala 1 in \`mockup/tablet/figma-import/\`, 8 cartelle per sezione (come il mobile). Nomi dei frame con prefisso «Tablet · ». Sezioni in Figma non create dall'agente (richiedono \`use_figma\`).
+
+| id frame | flusso | pagina Figma | nome | stato | tema | origine (mobile, dimensione) | richiede backend | nuovo rispetto al mobile | link Figma | stato lavoro |
+|---|---|---|---|---|---|---|---|---|---|---|`],
+  ['desktop', `## Frame desktop (chat 15b, 1440×900)
+
+> **Aggiornati con F39 (2026-12-02)**: 94 frame (aggiunti Q12, SH04, I01; P02 ora è il modal «Modifica nome»). Vedi \`context/50-responsive-spec.md\` §0.
+
+Generato da \`TARGET=desktop node mockup/tablet/plan.mjs\`. 86 frame validati, **nessuno in Figma** (limite del piano gratuito): inserimento manuale dai PNG a scala 1 in \`mockup/desktop/figma-import/\` (11 cartelle per sezione). Pagina Figma «Desktop». Nomi con prefisso «Desktop · ».
+
+| id frame | flusso | pagina Figma | nome | stato | tema | origine (mobile, dimensione) | richiede backend | nuovo rispetto al mobile | link Figma | stato lavoro |
+|---|---|---|---|---|---|---|---|---|---|---|`],
+];
+const extra = EXTRA.map(([t, intro]) => `${intro}\n${fs.readFileSync(path.join(here, t, 'index-rows.md'), 'utf8')}`).join('\n');
+
 const idx = `# Indice dei mockup mobile
 
 Generato da \`mockup/gen-plan.mjs\`. ${sums}.
 File Figma «Stampy Mockup v2»: ${FILE}?node-id=1-2 (pagina e nodo per frame sotto; chi apre il link naviga al nodo con \`?node-id=\`).
 
+${NOTE}
+
 | id frame | flusso | pagina Figma | nome | stato | tema | schermata d'origine | richiede backend | nuovo rispetto all'app | link Figma |
 |---|---|---|---|---|---|---|---|---|---|
 ${rows.map(r => `| ${r.fid} | ${r.flow} | ${r.fig?.page || '—'} | ${r.name} | ${r.state} | ${r.theme} | \`${r.src.split(',')[0]}\` | ${r.backend} | ${r.isNew} | ${r.fig ? `[${r.fig.nid}](${FILE}?node-id=${r.fig.nid.replace(':', '-')})` : '—'} |`).join('\n')}
-`;
+
+
+${extra}`;
 fs.writeFileSync(path.join(root, 'MOCKUP-INDEX.md'), idx);
 console.log(sums);
