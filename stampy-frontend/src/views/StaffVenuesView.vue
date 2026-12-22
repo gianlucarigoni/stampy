@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref, shallowRef } from 'vue'
 import { useRouter } from 'vue-router'
-import { ApiError } from '@/api/client'
+import { ApiError, GENERIC_ERROR } from '@/api/client'
 import { getMyVenues, type MemberVenue } from '@/api/endpoints'
 import AppAlert from '@/components/ui/AppAlert.vue'
 import AppButton from '@/components/ui/AppButton.vue'
@@ -29,7 +29,7 @@ async function load() {
     }
     venues.value = result.venues
   } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Errore interno'
+    error.value = err instanceof ApiError ? err.message : GENERIC_ERROR
   }
 }
 

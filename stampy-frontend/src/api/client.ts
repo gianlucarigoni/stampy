@@ -1,6 +1,9 @@
 // Single entry point to the backend. Same origin by design (`CONTEXT.md` §5.4): the `sid`
 // cookie is httpOnly and travels on its own, so no token ever exists in this code.
 
+/** Shown for a 5xx without a message of its own (F31): the backend's generic "Errore interno" never reaches the screen. */
+export const GENERIC_ERROR = 'Qualcosa non ha funzionato. Riprova tra un attimo.'
+
 export class ApiError extends Error {
   constructor(
     /** HTTP status; 0 when the request never got a response. */
@@ -55,7 +58,7 @@ export async function api<T>(
       signal: AbortSignal.timeout(options.timeoutMs ?? REQUEST_TIMEOUT_MS),
     })
   } catch {
-    throw new ApiError(0, 'NetworkError', 'Connessione non riuscita, riprova')
+    throw new ApiError(0, 'NetworkError', 'Connessione non riuscita. Riprova tra poco.')
   }
 
   const body = await parseBody(response)
@@ -68,7 +71,7 @@ export async function api<T>(
   throw new ApiError(
     response.status,
     typeof body.error === 'string' ? body.error : 'UnknownError',
-    typeof body.message === 'string' ? body.message : 'Errore interno',
+    typeof body.message === 'string' && body.message !== 'Errore interno' ? body.message : GENERIC_ERROR,
     Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : undefined,
     typeof body.attemptsRemaining === 'number' ? body.attemptsRemaining : undefined,
     body.details,

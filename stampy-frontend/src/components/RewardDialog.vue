@@ -6,11 +6,11 @@ const props = defineProps<{ reward: string; count: number; venueName?: string }>
 const emit = defineEmits<{ close: [] }>()
 
 // F13-3 (owner, 2026-12-04): the prize said "premio" three times (chip, "PREMIO!", note). Now the title names the prize
-// ("Caffè gratis Sbloccato!"), the chip carries the venue and the note stays the only line that says "premio".
+// ("Hai sbloccato: Caffè gratis!", F31: no gender agreement with the prize name), the chip carries the venue and the note stays the only line that says "premio".
 const title = computed(() => {
   const many = props.count > 1
-  if (!props.reward) return many ? `${props.count} premi Sbloccati!` : 'Premio Sbloccato!'
-  return many ? `${props.count} × ${props.reward} Sbloccati!` : `${props.reward} Sbloccato!`
+  if (!props.reward) return many ? `${props.count} premi sbloccati!` : 'Premio sbloccato!'
+  return many ? `Hai sbloccato: ${props.count} × ${props.reward}!` : `Hai sbloccato: ${props.reward}!`
 })
 
 // Native <dialog>: showModal() gives the focus trap, the inert background, Esc and focus return for free. It stays

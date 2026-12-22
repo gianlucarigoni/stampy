@@ -176,11 +176,11 @@ defineExpose({ focusQuantity: () => input.value?.focus() })
         <div class="queue-chips">
           <template v-if="full">
             <AppChip variant="prize" icon="gift-fill">Premio</AppChip>
-            <strong>Consegna: premio</strong>
+            <strong>Consegna il premio</strong>
           </template>
           <AppChip v-if="item.promotionChanged" variant="neutral" icon="arrow-clockwise">Nuova promozione: la card riparte da zero</AppChip>
         </div>
-        <p class="mb-0 text-body-secondary">{{ item.stampsCount }} / {{ item.stampsRequired }} timbri<template v-if="full"> · card piena</template></p>
+        <p class="mb-0 text-body-secondary">{{ item.stampsCount }} / {{ item.stampsRequired }} timbri</p>
 
         <div class="stepper" role="group" :aria-label="`Prodotti consumati per ${code}`">
           <AppIconButton icon="minus" :label="`Un prodotto in meno per ${code}`" :limited="(quantity ?? MAX_PRODUCTS) <= MIN_PRODUCTS" @click="step(-1)" />

@@ -29,7 +29,7 @@ onMounted(async () => {
   <RequestHistory
     v-if="allowed"
     audience="customer"
-    title="Storico richieste"
+    title="Le tue richieste"
     :fetch-history="getMyHistory"
     :fetch-venues="fetchVenues"
     :home-to="{ name: 'profile' }"

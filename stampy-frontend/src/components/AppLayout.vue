@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ApiError } from '@/api/client'
+import { ApiError, GENERIC_ERROR } from '@/api/client'
 import AppHeader from '@/components/AppHeader.vue'
 import SignOutDialog from '@/components/SignOutDialog.vue'
 import VenueSwitcher from '@/components/VenueSwitcher.vue'
@@ -93,6 +93,15 @@ function goBack() {
   else router.push(profileOrigin ?? '/')
 }
 
+// The visible text stays "Indietro" (and starts the accessible name, WCAG 2.5.3); the destination follows when it is fixed.
+const backLabel = computed(() => {
+  if (requestFromHistory.value) return 'Indietro, torna allo storico'
+  if (route.name === 'staff-history') return 'Indietro, torna alla coda'
+  if (route.name === 'history') return 'Indietro, torna al profilo'
+  if (route.name === 'delete-account') return 'Indietro, torna alle impostazioni'
+  return 'Indietro'
+})
+
 // "Esci" asks first (D32); the dialog's confirm does the real sign-out.
 function signOut() {
   menu.value?.close()
@@ -107,7 +116,7 @@ async function doSignOut() {
     await router.replace({ name: 'login' })
   } catch (err) {
     confirmingSignOut.value = false
-    error.value = err instanceof ApiError ? err.message : 'Errore interno'
+    error.value = err instanceof ApiError ? err.message : GENERIC_ERROR
   } finally {
     signingOut.value = false
   }
@@ -173,7 +182,7 @@ const mainClass = computed(() => `app-main app-main-${route.meta.width ?? 'col'}
     </AppHeader>
     <AppHeader v-else centered :home="home">
       <template #start>
-        <AppIconButton v-if="showBack" icon="arrow-left" label="Indietro" @click="goBack" />
+        <AppIconButton v-if="showBack" icon="arrow-left" :label="backLabel" @click="goBack" />
       </template>
       <template v-if="switcherVenues || menuLoading" #chip>
         <VenueSwitcher v-if="switcherVenues" :venues="switcherVenues" :current-id="staffVenueId!" :route-name="route.name === 'staff-history' ? 'staff-history' : 'staff-queue'" />
@@ -183,7 +192,7 @@ const mainClass = computed(() => `app-main app-main-${route.meta.width ?? 'col'}
     </AppHeader>
 
     <main id="main" tabindex="-1" :class="mainClass">
-      <button v-if="wide && showBackWide" type="button" class="app-back" @click="goBack">
+      <button v-if="wide && showBackWide" type="button" class="app-back" :aria-label="backLabel" @click="goBack">
         <AppIcon name="arrow-left" :size="22" />
         Indietro
       </button>

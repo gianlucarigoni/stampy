@@ -364,7 +364,7 @@ export async function queueAnchorScenario(browser, { width, height = 760, scheme
     check(`${label}: only the detail announces it (the row's alert has no role)`, (await item(watched).locator('[role]').count()) === 0)
     await card(watched).getByRole('button', { name: `Chiudi ${codes[watched]}` }).click()
     await p.getByText('Nessuna richiesta selezionata').waitFor({ timeout: 2000 })
-    check(`${label}: F39-3: after «Chiudi» nothing is selected, the detail says so`, (await p.getByText('Tocca una richiesta nella lista.').isVisible()) && (await selectedRow()) === null && (await p.locator('.queue-row.is-selected').count()) === 0)
+    check(`${label}: F39-3: after «Chiudi» nothing is selected, the detail says so`, (await p.getByText('Scegli una richiesta dalla lista.').isVisible()) && (await selectedRow()) === null && (await p.locator('.queue-row.is-selected').count()) === 0)
     check(`${label}: the focus goes to the empty detail`, await p.evaluate(() => !!document.activeElement?.classList.contains('queue-none')))
     await p.waitForTimeout(3500) // one more poll: still nothing selected
     check(`${label}: still nothing selected after a poll`, (await selectedRow()) === null)

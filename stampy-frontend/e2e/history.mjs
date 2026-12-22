@@ -1,9 +1,9 @@
 // F12 · shared history (RequestHistory.vue): staff and customer. Rows grouped by day, status chips, named reward,
-// live filters in the URL, active-filter chips, per-field errors, "Carica altri" (cursor pagination), venue filter
+// live filters in the URL, active-filter chips, per-field errors, "Carica altre" (cursor pagination), venue filter
 // (customer only), empty states (two causes), skeleton, error with "Riprova".
-// F21: the Timbri fieldset exists only with Esito "Approvate"; leaving it clears values, chip and error.
+// F21: the Timbri fieldset exists only with Esito "Confermate"; leaving it clears values, chip and error.
 // F20 → F33: Esito and Locale are AppSelect (listbox); period shortcuts are text links; date fields, same stroke on every control.
-// F22: Esito "Premio" (after "Approvate") → status=approved&reward=true; Timbri stays; chip "Esito: Premio" with the gift icon.
+// F22: Esito "Premio" (after "Confermate") → status=approved&reward=true; Timbri stays; chip "Esito: Premio" with the gift icon.
 // F23: customer rows are links to /r/:id (state from=history): no "Richiedi di nuovo", no reward dialog, no current balance;
 //   "Indietro" = router.back() with the same filters and the focus on that row; staff rows are never links.
 // F50: approved and rejected staff rows open in place («Richiesta», «Gestita da»); pending and expired ones do not.
@@ -20,7 +20,7 @@
 import { APP, check, cleanup, createFixtures, createVenue, finish, newUser, openBrowser, pageFor, psql, section, seedRequests } from './lib.mjs'
 
 let browser
-// Esito is an AppSelect: `statusVal` is the label on its button ("Tutti", "Approvate", …); `pick` opens it and clicks an option.
+// Esito is an AppSelect: `statusVal` is the label on its button ("Tutti", "Confermate", …); `pick` opens it and clicks an option.
 const statusVal = (p) => p.locator('#h-status .app-select-value').innerText()
 const pick = async (p, name) => { await p.locator('#h-status').click(); await p.locator('#h-status-list [role=option]', { hasText: new RegExp(`^\\s*${name}\\s*$`) }).click() }
 // Dal / Al are our own calendar (F13-4): the value is on the field button as data-value (YYYY-MM-DD); there is no typing.
@@ -87,7 +87,7 @@ try {
   check('rows show the card code, not a table', (await staff.locator('table').count()) === 0 && (await rowsEl().first().locator('.hist-code').count()) === 1)
   const prize = staff.locator('li.is-prize').first()
   check('prize row: chip "Premio" and the reward name', (await prize.innerText()).includes('Premio') && (await prize.innerText()).includes('Caffè E2E'), await prize.innerText())
-  check('status chips carry text (Approvata / Non confermata / Scaduta)', await (async () => { const t = await staff.locator('main').innerText(); return /Approvata/.test(t) && /Non confermata/.test(t) && /Scaduta/.test(t) })())
+  check('status chips carry text (Confermata / Non confermata / Scaduta)', await (async () => { const t = await staff.locator('main').innerText(); return /Confermata/.test(t) && /Non confermata/.test(t) && /Scaduta/.test(t) })())
   check('no email shown', !/@/.test(await staff.locator('main').innerText()))
   check('no horizontal scroll at 360 px', !(await overflow(staff)))
   const codeFit = () => staff.evaluate(() => [...document.querySelectorAll('li[data-row]')].flatMap((li, n) => {
@@ -118,7 +118,7 @@ try {
   const extra = row.locator('.hist-extra')
   const closedBox = await row.boundingBox()
   check('closed: aria-expanded=false, details hidden, target >= 44 px', (await btn.getAttribute('aria-expanded')) === 'false' && !(await extra.isVisible()) && closedBox.height >= 44)
-  check('accessible name starts with the visible code and says the outcome', /^E2E\S+, Richiesta approvata, /.test(await btn.getAttribute('aria-label')), await btn.getAttribute('aria-label'))
+  check('accessible name starts with the visible code and says the outcome', /^E2E\S+, Richiesta confermata, /.test(await btn.getAttribute('aria-label')), await btn.getAttribute('aria-label'))
   await row.click({ position: { x: closedBox.width - 8, y: closedBox.height - 8 } })
   const text = (await extra.innerText()).replace(/\s+/g, ' ')
   check('tap anywhere on the row opens it: «Richiesta hh:mm», «Gestita da <name>, hh:mm»', (await btn.getAttribute('aria-expanded')) === 'true' && /^Richiesta \d\d:\d\d Gestita da .+, .*\d\d:\d\d$/.test(text), text)
@@ -138,14 +138,14 @@ try {
   const expiredRow = staff.locator('li[data-row]', { hasText: 'Scaduta' }).first()
   check('expired row: not interactive, no details', (await expiredRow.locator('button, a, .hist-extra').count()) === 0)
 
-  section('Staff: "Carica altri" (cursor pagination)')
-  const more = staff.getByRole('button', { name: 'Carica altri' })
+  section('Staff: "Carica altre" (cursor pagination)')
+  const more = staff.getByRole('button', { name: 'Carica altre' })
   check('button >= 44 px', (await more.boundingBox()).height >= 44)
   histReqs.length = 0
   await more.click()
   await staff.waitForFunction(() => document.querySelectorAll('li[data-row]').length === 50)
   check('second page appended: 50 rows, request carries a cursor', histReqs.length === 1 && /cursor=/.test(histReqs[0]), histReqs[0])
-  check('F50: «Carica altri» keeps the open rows open', (await staff.locator('button.hist-expand[aria-expanded=true]').count()) === 2)
+  check('F50: «Carica altre» keeps the open rows open', (await staff.locator('button.hist-expand[aria-expanded=true]').count()) === 2)
   check('footer "Mostrate 50 di 61"', (await staff.getByText('Mostrate 50 di 61').count()) === 1)
   await more.click()
   await staff.waitForFunction(() => document.querySelectorAll('li[data-row]').length === 61)
@@ -159,11 +159,11 @@ try {
   check('F25: the staff member is the only member → no «Gestita da me» in the DOM', (await staff.locator('#h-mine').count()) === 0 && (await staff.getByRole('switch').count()) === 0)
   check('toggle opens the panel; legend Periodo, no Timbri with Esito "Tutti" (F21)', (await toggle.getAttribute('aria-expanded')) === 'true' && (await staff.locator('legend', { hasText: 'Timbri' }).count()) === 0 && (await staff.locator('legend', { hasText: 'Periodo' }).count()) === 1)
   histReqs.length = 0
-  await pick(staff, 'Approvate'); await settle()
+  await pick(staff, 'Confermate'); await settle()
   check('status → URL ?status=approved, 1 request, first page again', query() === '?status=approved' && histReqs.length === 1 && !/cursor/.test(histReqs[0]), `${query()} ${histReqs.length}`)
   check('F50: a new filter closes the open rows', (await staff.locator('button.hist-expand[aria-expanded=true]').count()) === 0)
-  check('toggle "Filtri · 1" and a removable chip "Esito: Approvate"', /Filtri · 1/.test(await toggle.innerText()) && (await staff.locator('.hist-chip', { hasText: 'Esito: Approvate' }).count()) === 1)
-  const x = staff.getByRole('button', { name: 'Rimuovi filtro: Esito: Approvate' })
+  check('toggle "Filtri · 1" and a removable chip "Esito: Confermate"', /Filtri · 1/.test(await toggle.innerText()) && (await staff.locator('.hist-chip', { hasText: 'Esito: Confermate' }).count()) === 1)
+  const x = staff.getByRole('button', { name: 'Rimuovi filtro: Esito: Confermate' })
   check('chip remove target >= 44 px', (await x.boundingBox()).height >= 44 && (await x.boundingBox()).width >= 44)
   const reset = staff.getByRole('button', { name: 'Azzera', exact: true })
   const resetStyle = await reset.evaluate((el) => { const s = getComputedStyle(el); return s.backgroundColor })
@@ -175,14 +175,14 @@ try {
   check('minStamps 10 → empty state with two-cause text "Nessun risultato"', (await staff.getByRole('heading', { name: 'Nessun risultato' }).count()) === 1)
   await staff.getByRole('button', { name: 'Azzera filtri' }).click(); await settle()
   check('"Azzera filtri" in the card → empty query, rows again', query() === '' && (await rowsEl().count()) === 25)
-  await pick(staff, 'Approvate')
+  await pick(staff, 'Confermate')
   await staff.locator('#h-min').fill('3'); await staff.locator('#h-max').fill('3'); await settle()
   check('stamps 3..3 → chip "Timbri: da 3 a 3"', (await staff.locator('.hist-chip', { hasText: 'Timbri: da 3 a 3' }).count()) === 1, query())
   await x.count() // keep reference alive
   await staff.getByRole('button', { name: 'Rimuovi filtro: Timbri: da 3 a 3' }).click(); await settle()
   check('removing the chip clears both fields and the URL (Esito stays)', query() === '?status=approved' && (await staff.locator('#h-min').inputValue()) === '' && (await staff.locator('#h-max').inputValue()) === '')
   await pick(staff, 'Tutti'); await settle()
-  await pick(staff, 'Approvate'); await settle()
+  await pick(staff, 'Confermate'); await settle()
   await staff.goBack(); await settle()
   check('Back restores the previous filters', query() === '' && (await statusVal(staff)) === 'Tutti', query())
   await staff.goForward(); await settle()
@@ -194,9 +194,9 @@ try {
   const stList = staff.locator('#h-status-list')
   const activeOf = () => stList.getAttribute('aria-activedescendant')
   check('no radio chips left in the panel (no radios)', (await staff.locator('#h-panel input[type=radio]').count()) === 0)
-  check('Esito: button (aria-haspopup=listbox, expanded=false) labelled "Esito", >= 52 px, current value "Approvate"', (await st.evaluate((el) => el.tagName)) === 'BUTTON' && (await st.getAttribute('aria-haspopup')) === 'listbox' && (await st.getAttribute('aria-expanded')) === 'false' && (await staff.getByRole('button', { name: /^Esito/ }).count()) === 1 && (await st.boundingBox()).height >= 52 && (await statusVal(staff)) === 'Approvate')
+  check('Esito: button (aria-haspopup=listbox, expanded=false) labelled "Esito", >= 52 px, current value "Confermate"', (await st.evaluate((el) => el.tagName)) === 'BUTTON' && (await st.getAttribute('aria-haspopup')) === 'listbox' && (await st.getAttribute('aria-expanded')) === 'false' && (await staff.getByRole('button', { name: /^Esito/ }).count()) === 1 && (await st.boundingBox()).height >= 52 && (await statusVal(staff)) === 'Confermate')
   await st.click()
-  check('click opens it: 6 options "Tutti|Approvate|Premio|Non confermate|Scadute|In attesa", expanded=true', (await stList.isVisible()) && (await st.getAttribute('aria-expanded')) === 'true' && (await stOpts.allInnerTexts()).map((t) => t.trim()).join('|') === 'Tutti|Approvate|Premio|Non confermate|Scadute|In attesa')
+  check('click opens it: 6 options "Tutti|Confermate|Premio|Non confermate|Scadute|In attesa", expanded=true', (await stList.isVisible()) && (await st.getAttribute('aria-expanded')) === 'true' && (await stOpts.allInnerTexts()).map((t) => t.trim()).join('|') === 'Tutti|Confermate|Premio|Non confermate|Scadute|In attesa')
   check('current option aria-selected + a check icon (not only colour); the others have none', (await stOpts.nth(1).getAttribute('aria-selected')) === 'true' && (await stOpts.nth(1).locator('svg').count()) === 1 && (await stList.locator('svg').count()) === 1)
   check('options >= 48 px; focus on the listbox, activedescendant = current', (await stOpts.evaluateAll((els) => els.every((e) => e.getBoundingClientRect().height >= 48))) && (await staff.evaluate(() => document.activeElement?.getAttribute('role'))) === 'listbox' && (await activeOf()) === (await stOpts.nth(1).getAttribute('id')))
   await staff.keyboard.press('Escape')
@@ -208,7 +208,7 @@ try {
   await staff.keyboard.press('Home')
   check('Home → first option ("Tutti") active', (await activeOf()) === (await stOpts.first().getAttribute('id')))
   await staff.keyboard.press('ArrowDown'); await staff.keyboard.press('ArrowDown'); await staff.keyboard.press('ArrowUp')
-  check('↓ ↓ ↑ moves one option at a time (→ "Approvate")', (await activeOf()) === (await stOpts.nth(1).getAttribute('id')))
+  check('↓ ↓ ↑ moves one option at a time (→ "Confermate")', (await activeOf()) === (await stOpts.nth(1).getAttribute('id')))
   await staff.keyboard.press('s')
   check('letter "s" jumps to "Scadute"', (await staff.locator('#' + (await activeOf())).innerText()).trim() === 'Scadute')
   histReqs.length = 0
@@ -220,8 +220,8 @@ try {
   check('click outside closes without choosing', !(await stList.isVisible()) && (await statusVal(staff)) === 'Scadute')
   await pick(staff, 'Tutti'); await settle()
   check('"Tutti" → empty query', (await statusVal(staff)) === 'Tutti' && query() === '', query())
-  await pick(staff, 'Approvate'); await settle()
-  check('the removable chip of the active filters is unchanged ("Esito: Approvate")', (await staff.locator('.hist-chip', { hasText: 'Esito: Approvate' }).count()) === 1)
+  await pick(staff, 'Confermate'); await settle()
+  check('the removable chip of the active filters is unchanged ("Esito: Confermate")', (await staff.locator('.hist-chip', { hasText: 'Esito: Confermate' }).count()) === 1)
   const bw = await staff.evaluate(() => ['#h-status', '#h-min', '#h-from'].map((q) => getComputedStyle(document.querySelector(q)).borderTopWidth))
   check('same border width on the select and the fields (token --app-field-bw, 2px)', new Set(bw).size === 1 && bw[0] === '2px', bw.join(' '))
   check('keyboard focus on the select button draws one 3 px ring', await (async () => { await staff.locator('#h-status').focus(); await staff.keyboard.press('Shift+Tab'); await staff.keyboard.press('Tab'); return (await st.evaluate((e) => getComputedStyle(e).outlineStyle + ' ' + getComputedStyle(e).outlineWidth)) === 'solid 3px' })())
@@ -269,7 +269,7 @@ try {
   await reset.click(); await settle()
 
   section('Staff: invalid filters (error next to the field)')
-  await pick(staff, 'Approvate'); await settle()
+  await pick(staff, 'Confermate'); await settle()
   histReqs.length = 0
   const urlBefore = staff.url()
   await staff.locator('#h-min').fill('5'); await staff.locator('#h-max').fill('2'); await settle()
@@ -321,15 +321,15 @@ try {
   check('chips "Dal …" and "Al …"', (await staff.locator('.hist-chip', { hasText: /^Dal / }).count()) === 1 && (await staff.locator('.hist-chip', { hasText: /^Al / }).count()) === 1)
   await reset.click(); await settle()
 
-  section('F21: Timbri only with Esito "Approvate"')
+  section('F21: Timbri only with Esito "Confermate"')
   const stampsSet = () => staff.locator('#h-panel legend', { hasText: 'Timbri' })
   check('"Tutti" → no Timbri fieldset in the DOM (no #h-min / #h-max)', (await statusVal(staff)) === 'Tutti' && (await stampsSet().count()) === 0 && (await staff.locator('#h-min, #h-max').count()) === 0)
   for (const other of ['Non confermate', 'Scadute', 'In attesa']) {
     await pick(staff, other); await settle()
     check(`"${other}" → no Timbri fieldset`, (await stampsSet().count()) === 0 && (await staff.locator('#h-min').count()) === 0)
   }
-  await pick(staff, 'Approvate'); await settle()
-  check('"Approvate" → Timbri fieldset with Min and Max', (await stampsSet().count()) === 1 && (await staff.locator('#h-min').count()) === 1 && (await staff.locator('#h-max').count()) === 1)
+  await pick(staff, 'Confermate'); await settle()
+  check('"Confermate" → Timbri fieldset with Min and Max', (await stampsSet().count()) === 1 && (await staff.locator('#h-min').count()) === 1 && (await staff.locator('#h-max').count()) === 1)
   check('no orphan aria-describedby while there is no Timbri message', (await staff.locator('#h-min').getAttribute('aria-describedby')) === null && (await staff.locator('#h-max').getAttribute('aria-describedby')) === null && (await staff.locator('#h-stamps-msg').count()) === 0)
   await staff.locator('#h-min').fill('2'); await settle()
   check('Min 2 → ?status=approved&minStamps=2 and chip "Timbri: almeno 2"', query() === '?status=approved&minStamps=2' && (await staff.locator('.hist-chip', { hasText: 'Timbri: almeno 2' }).count()) === 1, query())
@@ -337,8 +337,8 @@ try {
   await pick(staff, 'Scadute'); await settle()
   check('→ "Scadute": field, chip and value gone; URL and request without minStamps', (await staff.locator('#h-min').count()) === 0 && (await staff.locator('.hist-chip', { hasText: /^Timbri/ }).count()) === 0 && query() === '?status=expired' && histReqs.length === 1 && !/minStamps|maxStamps/.test(histReqs[0]), `${query()} ${histReqs.join(' ')}`)
   check('no error message shown on the way out', (await staff.getByRole('alert').count()) === 0 && (await staff.getByRole('heading', { name: 'Correggi i filtri' }).count()) === 0)
-  await pick(staff, 'Approvate'); await settle()
-  check('back to "Approvate" → Min is empty', (await staff.locator('#h-min').inputValue()) === '' && query() === '?status=approved', query())
+  await pick(staff, 'Confermate'); await settle()
+  check('back to "Confermate" → Min is empty', (await staff.locator('#h-min').inputValue()) === '' && query() === '?status=approved', query())
   await staff.locator('#h-min').fill('5'); await staff.locator('#h-max').fill('2'); await settle()
   check('Min > Max → Timbri error (described by #h-stamps-msg)', (await staff.locator('#h-stamps-msg').count()) === 1 && (await staff.locator('#h-min').getAttribute('aria-describedby')) === 'h-stamps-msg')
   histReqs.length = 0
@@ -369,17 +369,17 @@ try {
   check('one Esito chip only ("Filtri · 1")', (await staff.locator('.hist-chip', { hasText: /^Esito/ }).count()) === 1 && /Filtri · 1/.test(await staff.getByRole('button', { name: /^Filtri/ }).innerText()))
   check('no horizontal scroll with the prize chip at 360 px', !(await overflow(staff)))
   histReqs.length = 0
-  await staff.getByRole('button', { name: 'Carica altri' }).click()
+  await staff.getByRole('button', { name: 'Carica altre' }).click()
   await staff.waitForFunction(() => document.querySelectorAll('li[data-row]').length === 31)
-  check('"Carica altri" keeps reward=true (with the cursor); 31 rows, all with a reward', histReqs.length === 1 && /status=approved&reward=true/.test(histReqs[0]) && /cursor=/.test(histReqs[0]) && (await staff.locator('li[data-row]:not(.is-prize)').count()) === 0, histReqs.join(' '))
+  check('"Carica altre" keeps reward=true (with the cursor); 31 rows, all with a reward', histReqs.length === 1 && /status=approved&reward=true/.test(histReqs[0]) && /cursor=/.test(histReqs[0]) && (await staff.locator('li[data-row]:not(.is-prize)').count()) === 0, histReqs.join(' '))
   histReqs.length = 0
   await staff.reload()
   await rowsEl().first().waitFor()
   check('reload of the URL → back to "Premio", chip present, request with reward=true', (await statusVal(staff)) === 'Premio' && (await prizeChip.count()) === 1 && histReqs.length >= 1 && histReqs.every((u) => histSearch(u) === '?status=approved&reward=true'), histReqs.join(' '))
   await staff.getByRole('button', { name: /^Filtri/ }).click()
   histReqs.length = 0
-  await pick(staff, 'Approvate'); await settle()
-  check('"Approvate" drops reward: URL and request ?status=approved', query() === '?status=approved' && histReqs.length === 1 && histSearch(histReqs[0]) === '?status=approved' && (await prizeChip.count()) === 0, `${query()} ${histReqs.join(' ')}`)
+  await pick(staff, 'Confermate'); await settle()
+  check('"Confermate" drops reward: URL and request ?status=approved', query() === '?status=approved' && histReqs.length === 1 && histSearch(histReqs[0]) === '?status=approved' && (await prizeChip.count()) === 0, `${query()} ${histReqs.join(' ')}`)
   await pick(staff, 'Premio'); await settle()
   await staff.locator('#h-min').fill('2'); await settle()
   check('Premio + Min 2 → ?status=approved&reward=true&minStamps=2', query() === '?status=approved&reward=true&minStamps=2', query())
@@ -393,7 +393,7 @@ try {
   histReqs.length = 0
   await staff.goto(`${APP}/staff/${V}/history?reward=false&status=approved`)
   await staff.waitForTimeout(1200)
-  check('reward=false in the URL is ignored (never sent)', (await statusVal(staff)) === 'Approvate' && histReqs.every((u) => !/reward/.test(u)), histReqs.join(' '))
+  check('reward=false in the URL is ignored (never sent)', (await statusVal(staff)) === 'Confermate' && histReqs.every((u) => !/reward/.test(u)), histReqs.join(' '))
   await staff.getByRole('button', { name: /^Filtri/ }).click()
 
   section('Staff: stale responses, deep link, malformed query, errors')
@@ -405,7 +405,7 @@ try {
   await staff.unroute('**/requests/history**')
   await staff.goto(`${APP}/staff/${V}/history?status=approved&minStamps=3&venueId=00000000-0000-4000-8000-000000000000`)
   await rowsEl().first().waitFor()
-  check('deep link fills form and chips; unknown venueId dropped for staff', (await statusVal(staff)) === 'Approvate' && (await staff.locator('#h-min').inputValue()) === '3' && !histReqs.at(-1).includes('venueId'), histReqs.at(-1))
+  check('deep link fills form and chips; unknown venueId dropped for staff', (await statusVal(staff)) === 'Confermate' && (await staff.locator('#h-min').inputValue()) === '3' && !histReqs.at(-1).includes('venueId'), histReqs.at(-1))
   check('panel collapsed on a deep link, count of active filters shown', (await staff.getByRole('button', { name: /^Filtri/ }).getAttribute('aria-expanded')) === 'false' && /Filtri · 2/.test(await staff.getByRole('button', { name: /^Filtri/ }).innerText()))
   await staff.goto(`${APP}/staff/${V}/history?status=bogus&minStamps=abc&from=nope&limit=5`)
   await rowsEl().first().waitFor()
@@ -421,14 +421,14 @@ try {
   await staff.getByRole('button', { name: 'Riprova' }).click()
   await rowsEl().first().waitFor()
   check('"Riprova" loads the list', (await rowsEl().count()) === 25)
-  // error on "Carica altri"
+  // error on "Carica altre"
   let fail = true
   await staff.route('**/requests/history**', async (route) => { if (fail && route.request().url().includes('cursor=')) return route.abort(); await route.continue() })
-  await staff.getByRole('button', { name: 'Carica altri' }).click()
+  await staff.getByRole('button', { name: 'Carica altre' }).click()
   await staff.getByText('Non siamo riusciti a caricare altre richieste').waitFor()
-  check('"Carica altri" error keeps the 25 rows and the button', (await rowsEl().count()) === 25 && (await staff.getByRole('button', { name: 'Carica altri' }).count()) === 1)
+  check('"Carica altre" error keeps the 25 rows and the button', (await rowsEl().count()) === 25 && (await staff.getByRole('button', { name: 'Carica altre' }).count()) === 1)
   fail = false
-  await staff.getByRole('button', { name: 'Carica altri' }).click()
+  await staff.getByRole('button', { name: 'Carica altre' }).click()
   await staff.waitForFunction(() => document.querySelectorAll('li[data-row]').length === 50)
   check('retry works, error gone', (await staff.getByText('Non siamo riusciti a caricare altre').count()) === 0)
   await staff.unroute('**/requests/history**')
@@ -471,12 +471,12 @@ try {
   check('on → aria-checked true; only the requests resolved by the staff member', (await sw.isChecked()) && (await staff.locator('.hist-count').innerText()) === `${mineTotal()} richieste`, await staff.locator('.hist-count').innerText())
   check('chip «Gestita da me», removable (>= 44 px), "Filtri · 1", "Azzera" shown', (await staff.locator('.hist-chip', { hasText: /^Gestita da me$/ }).count()) === 1 && (await staff.getByRole('button', { name: 'Rimuovi filtro: Gestita da me' }).boundingBox()).height >= 44 && /Filtri · 1/.test(await staff.getByRole('button', { name: /^Filtri/ }).innerText()) && (await staff.getByRole('button', { name: 'Azzera', exact: true }).count()) === 1)
   histReqs.length = 0
-  await staff.getByRole('button', { name: 'Carica altri' }).click()
+  await staff.getByRole('button', { name: 'Carica altre' }).click()
   await staff.waitForTimeout(700)
-  check('"Carica altri" keeps handledByMe=true (with the cursor)', histReqs.length === 1 && /handledByMe=true/.test(histReqs[0]) && /cursor=/.test(histReqs[0]), histReqs.join(' '))
+  check('"Carica altre" keeps handledByMe=true (with the cursor)', histReqs.length === 1 && /handledByMe=true/.test(histReqs[0]) && /cursor=/.test(histReqs[0]), histReqs.join(' '))
   histReqs.length = 0
-  await pick(staff, 'Approvate'); await settle()
-  check('with Esito "Approvate" → ?status=approved&handledByMe=true (AND), "Filtri · 2"', query() === '?status=approved&handledByMe=true' && histReqs.length === 1 && histSearch(histReqs[0]) === '?status=approved&handledByMe=true' && /Filtri · 2/.test(await staff.getByRole('button', { name: /^Filtri/ }).innerText()), `${query()} ${histReqs.join(' ')}`)
+  await pick(staff, 'Confermate'); await settle()
+  check('with Esito "Confermate" → ?status=approved&handledByMe=true (AND), "Filtri · 2"', query() === '?status=approved&handledByMe=true' && histReqs.length === 1 && histSearch(histReqs[0]) === '?status=approved&handledByMe=true' && /Filtri · 2/.test(await staff.getByRole('button', { name: /^Filtri/ }).innerText()), `${query()} ${histReqs.join(' ')}`)
   await staff.goBack(); await settle()
   check('Back → ?handledByMe=true, switch still on, Esito "Tutti"', query() === '?handledByMe=true' && (await sw.isChecked()) && (await statusVal(staff)) === 'Tutti', query())
   await staff.goBack(); await settle()
@@ -492,7 +492,7 @@ try {
   check('no match with the switch → «Nessuna richiesta gestita da te con questi filtri.» + "Azzera filtri"', (await staff.getByText('Nessuna richiesta gestita da te con questi filtri.').count()) === 1 && (await staff.getByRole('button', { name: 'Azzera filtri' }).count()) === 1)
   await staff.getByRole('button', { name: 'Azzera filtri' }).click(); await settle()
   check('"Azzera filtri" turns the switch off too', query() === '' && !(await sw.isChecked()))
-  await sw.click(); await pick(staff, 'Approvate'); await settle()
+  await sw.click(); await pick(staff, 'Confermate'); await settle()
   histReqs.length = 0
   await staff.locator('#h-min').fill('5'); await staff.locator('#h-max').fill('2'); await settle()
   check('«Correggi i filtri» with the switch on: no request, the switch keeps its state', (await staff.getByRole('heading', { name: 'Correggi i filtri' }).count()) === 1 && histReqs.length === 0 && (await sw.isChecked()))
@@ -557,8 +557,8 @@ try {
   section('Authorization')
   const cu = await pageFor(browser, c1.token)
   await cu.goto(`${APP}/staff/${V}/history`)
-  await cu.getByText('Non sei autorizzato').waitFor()
-  check('customer-only account → "Non sei autorizzato"', true)
+  await cu.getByText('Non puoi gestire questo locale').waitFor()
+  check('customer-only account → "Non puoi gestire questo locale"', true)
   const empty = await pageFor(browser, fx.customers[2].token, { width: 360, height: 800 })
 
   section('Customer 390 px: own requests, venue name, venue filter')
@@ -568,8 +568,8 @@ try {
   own.on('request', (r) => { if (r.url().includes('/requests/mine')) ownReqs.push(r.url()) })
   own.on('response', (r) => { if (r.status() >= 400) ownNet.push(r.status() + ' ' + r.url()) })
   await own.goto(`${APP}/profile`)
-  await own.getByRole('link', { name: /Storico richieste/ }).click()
-  await own.getByRole('heading', { name: 'Storico richieste', level: 1 }).waitFor()
+  await own.getByRole('link', { name: /Le tue richieste/ }).click()
+  await own.getByRole('heading', { name: 'Le tue richieste', level: 1 }).waitFor()
   const ownRows = own.locator('li[data-row]')
   await ownRows.first().waitFor()
   check('25 rows, total "62 richieste" (61 + 1 of the second venue)', (await ownRows.count()) === 25 && (await own.locator('.hist-count').innerText()) === '62 richieste', await own.locator('.hist-count').innerText())
@@ -644,7 +644,7 @@ try {
   await noPrize.goto(`${APP}/history?status=approved&reward=true`)
   await noPrize.getByRole('heading', { name: 'Nessun risultato' }).waitFor()
   check('customer with no rewards → empty state "Nessuna richiesta con premio per questi filtri." + "Azzera filtri"', (await noPrize.getByText('Nessuna richiesta con premio per questi filtri.').count()) === 1 && (await noPrize.getByRole('button', { name: 'Azzera filtri' }).count()) === 1 && noPrizeReqs.every((u) => /reward=true/.test(u)), noPrizeReqs.join(' '))
-  check('the other empty states keep their text', (await noPrize.getByText('Nessun risultato con questi filtri.').count()) === 0)
+  check('the other empty states keep their text', (await noPrize.getByText('Prova a cambiare o togliere qualche filtro.').count()) === 0)
 
   section('F23: customer rows open /r/:id from the history')
   const links = own.locator('li[data-row] a.hist-link')
@@ -663,14 +663,14 @@ try {
   }))
   check('the whole row is the tap area (>= 44 px): its center and its right edge hit the link', missed.length === 0, missed.join(' | '))
   const firstLabel = await links.first().getAttribute('aria-label')
-  check('accessible name: outcome, stamps, venue, full date', /^Richiesta approvata, \+2 timbri, E2E [^,]+, \d{2} [a-z]+ \d{4} alle ore \d{2}:\d{2}$/.test(firstLabel ?? ''), firstLabel)
+  check('accessible name: outcome, stamps, venue, full date', /^Richiesta confermata, \+2 timbri, E2E [^,]+, \d{2} [a-z]+ \d{4} alle ore \d{2}:\d{2}$/.test(firstLabel ?? ''), firstLabel)
   const prizeLink = own.locator('li.is-prize a.hist-link').first()
   const prizeLabel = await prizeLink.getAttribute('aria-label')
-  check('accessible name of a reward row names the reward', /^Richiesta approvata, Premio riscattato: Caffè E2E, /.test(prizeLabel ?? ''), prizeLabel)
+  check('accessible name of a reward row names the reward', /^Richiesta confermata, Premio riscattato: Caffè E2E, /.test(prizeLabel ?? ''), prizeLabel)
   const prizeId = await idOf(prizeLink)
   await prizeLink.click()
   await own.waitForURL(`**/r/${prizeId}`)
-  await own.getByText('Richiesta approvata').waitFor()
+  await own.getByText('Richiesta confermata').waitFor()
   await own.waitForTimeout(1500) // longer than the reward dialog delay of the visit flow
   const approvedFromHistory = async (when) => {
     check(`${when}: no reward dialog, no balance card, no "Premio disponibile"`, (await own.locator('dialog[open]').count()) === 0 && (await own.locator('.stamp-card').count()) === 0 && (await own.getByText('Premio disponibile').count()) === 0)
@@ -680,7 +680,7 @@ try {
   await approvedFromHistory('approved from the history')
   check('no horizontal overflow on the request page', !(await overflow(own)))
   await own.reload()
-  await own.getByText('Richiesta approvata').waitFor()
+  await own.getByText('Richiesta confermata').waitFor()
   await own.waitForTimeout(1500)
   await approvedFromHistory('after a reload')
   await backBtn.click()
@@ -698,7 +698,7 @@ try {
     const id = await idOf(link)
     await link.click()
     await own.getByText(title).waitFor()
-    check(`${status} from the history: "${title}", "Nessun timbro aggiunto", the new text, no button`, (await own.getByText('Nessun timbro aggiunto.').count()) === 1 && (await own.getByText('Per una nuova richiesta avvicina il telefono al tag o inquadra il QR.').count()) === 1 && (await own.getByRole('button', { name: 'Richiedi di nuovo' }).count()) === 0 && (await own.getByText('Avvicina di nuovo il telefono').count()) === 0)
+    check(`${status} from the history: "${title}", "Nessun timbro aggiunto", the new text, no button`, (await own.getByText('Nessun timbro aggiunto.').count()) === 1 && (await own.getByText('Per una nuova richiesta avvicina il telefono al tag o inquadra il QR del locale.').count()) === 1 && (await own.getByRole('button', { name: 'Richiedi di nuovo' }).count()) === 0 && (await own.getByText('Avvicina di nuovo il telefono').count()) === 0)
     await backBtn.click()
     await own.waitForURL(`**/history?status=${status}`)
     await own.waitForFunction((i) => document.activeElement?.getAttribute('data-request') === i, id, { timeout: 3000 }).catch(() => {})
@@ -722,7 +722,7 @@ try {
   check('new tab: no "Indietro" on the request page', (await tab.getByRole('button', { name: 'Indietro' }).count()) === 0)
   await tab.goto(`${APP}/r/${rejectedId}`)
   await tab.getByText('Richiesta non confermata').waitFor()
-  check('new tab, rejected: no "Richiedi di nuovo", the old text', (await tab.getByRole('button', { name: 'Richiedi di nuovo' }).count()) === 0 && (await tab.getByText('Avvicina di nuovo il telefono al tag del locale').count()) === 1)
+  check('new tab, rejected: no "Richiedi di nuovo", the single new-request text', (await tab.getByRole('button', { name: 'Richiedi di nuovo' }).count()) === 0 && (await tab.getByText('Per una nuova richiesta avvicina il telefono al tag o inquadra il QR del locale.').count()) === 1)
   await tab.context().close()
 
   section('F40 (2): chevron on customer rows, at every width')
@@ -734,13 +734,13 @@ try {
   section('F40 (1): Back from a row past the first page')
   const backReqs = []
   own.on('request', (r) => { if (r.url().includes('/requests/mine')) backReqs.push(r.url()) })
-  await own.getByRole('button', { name: 'Carica altri' }).click()
+  await own.getByRole('button', { name: 'Carica altre' }).click()
   await own.waitForFunction(() => document.querySelectorAll('li[data-row]').length === 50)
   const far = links.nth(37)
   const farId = await idOf(far)
   await far.click()
   await own.waitForURL(`**/r/${farId}`)
-  await own.getByText(/Richiesta (approvata|non confermata|scaduta)/).first().waitFor()
+  await own.getByText(/Richiesta (confermata|non confermata|scaduta)/).first().waitFor()
   backReqs.length = 0
   await backBtn.click()
   await own.waitForURL(/\/history$/)
@@ -753,16 +753,16 @@ try {
   check('the focused row is in view', inView.top >= 0 && inView.bottom <= inView.h, JSON.stringify(inView))
   await own.goto(`${APP}/profile`)
   backReqs.length = 0
-  await own.getByRole('link', { name: /Storico richieste/ }).click()
+  await own.getByRole('link', { name: /Le tue richieste/ }).click()
   await ownRows.first().waitFor(); await own.waitForTimeout(500)
   check('a plain visit (no Back from a row) loads the first page only', (await ownRows.count()) === 25 && backReqs.every((u) => !/cursor=/.test(u)), backReqs.join(' '))
-  await own.getByRole('button', { name: 'Carica altri' }).click()
+  await own.getByRole('button', { name: 'Carica altre' }).click()
   await own.waitForFunction(() => document.querySelectorAll('li[data-row]').length === 50)
   const near = links.nth(3)
   const nearId = await idOf(near)
   await near.click()
   await own.waitForURL(`**/r/${nearId}`)
-  await own.getByText(/Richiesta (approvata|non confermata|scaduta)/).first().waitFor()
+  await own.getByText(/Richiesta (confermata|non confermata|scaduta)/).first().waitFor()
   await backBtn.click()
   await own.waitForURL(/\/history$/)
   await own.waitForFunction((id) => document.activeElement?.getAttribute('data-request') === id, nearId, { timeout: 5000 }).catch(() => {})
@@ -791,7 +791,7 @@ try {
       const barBefore = (await box(p, '#h-panel')).y
       const [st0, mine0, fr0, to0] = await Promise.all(['#h-status', '#h-panel .app-switch', '#h-from', '#h-to'].map((s) => box(p, s)))
       check(`${tag}: no holes with «Tutti»: Dal/Al take the whole second row, as wide as Esito + switch`, near1(fr0.x, st0.x) && near1(to0.x + to0.width, mine0.x + mine0.width) && near1(fr0.width, to0.width), JSON.stringify([st0, mine0, fr0, to0]))
-      await pick(p, 'Approvate')
+      await pick(p, 'Confermate')
       await p.locator('#h-mine').check()
       await p.waitForTimeout(700)
       if (bar) check(`${tag}: the bar does not move when filters (and «Azzera») appear`, near1((await box(p, '#h-panel')).y, barBefore), `${barBefore} → ${(await box(p, '#h-panel')).y}`)
@@ -910,8 +910,8 @@ try {
     let fail = true
     await p.route('**/operators', async (route) => { await new Promise((r) => setTimeout(r, 600)); return fail ? route.fulfill({ status: 500, body: '{}' }) : route.continue() })
     await p.goto(`${APP}/staff/${V3}/history?operatorId=${twinA.id}`)
-    await p.getByText('Carico…').waitFor()
-    check('loading: «Gestita da» with «Carico…»', (await p.locator('.hist-f-operator .form-label').innerText()) === 'Gestita da')
+    await p.getByText('Caricamento…').waitFor()
+    check('loading: «Gestita da» with «Caricamento…»', (await p.locator('.hist-f-operator .form-label').innerText()) === 'Gestita da')
     await p.getByText('Elenco non disponibile.').waitFor(); await rows.first().waitFor()
     check('list error: the history still filtered, chip «scelto»', (await rows.count()) === 2 && (await p.locator('.hist-chip-text', { hasText: 'Gestita da: scelto' }).count()) === 1)
     fail = false
@@ -925,7 +925,7 @@ try {
     s2.on('request', (r) => { if (/\/api\/venues\/[^/]+\/operators$/.test(r.url())) sreqs.push(r.url()) })
     await s2.goto(`${APP}/staff/${V3}/history?operatorId=${boss.id}`)
     await s2.locator('li[data-row]').first().waitFor(); await s2.waitForTimeout(800)
-    check('staff with an operatorId in the URL: dropped, all rows, no «Non sei autorizzato», no field, no list request', !s2.url().includes('operatorId') && (await s2.locator('li[data-row]').count()) === 7 && (await s2.getByText('Non sei autorizzato').count()) === 0 && (await s2.locator('#h-operator').count()) === 0 && sreqs.length === 0, `${s2.url()} ${sreqs.length}`)
+    check('staff with an operatorId in the URL: dropped, all rows, no «Non puoi gestire questo locale», no field, no list request', !s2.url().includes('operatorId') && (await s2.locator('li[data-row]').count()) === 7 && (await s2.getByText('Non puoi gestire questo locale').count()) === 0 && (await s2.locator('#h-operator').count()) === 0 && sreqs.length === 0, `${s2.url()} ${sreqs.length}`)
     await s2.context().close()
 
     const cu = await pageFor(browser, guest.token, { width: 390, height: 800 })
@@ -938,7 +938,7 @@ try {
   section('Customer: empty state (no requests) and no overflow at 360 px')
   await empty.goto(`${APP}/history`)
   await empty.getByRole('heading', { name: 'Non hai ancora richieste' }).waitFor()
-  check('empty state: text and "Torna al profilo"', (await empty.getByText('Quando chiedi un timbro, la vedrai qui.').count()) === 1 && (await empty.getByRole('link', { name: 'Torna al profilo' }).count()) === 1)
+  check('empty state: text and "Torna al profilo"', (await empty.getByText('Quando richiedi un timbro, la richiesta comparirà qui.').count()) === 1 && (await empty.getByRole('link', { name: 'Torna al profilo' }).count()) === 1)
   check('no venue filter with no cards, no overflow', (await empty.locator('#h-venue').count()) === 0 && !(await overflow(empty)))
 } catch (e) {
   console.error('✘ unexpected error:', e.stack)

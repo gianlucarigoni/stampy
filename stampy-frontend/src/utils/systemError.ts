@@ -1,11 +1,9 @@
-import { ApiError } from '@/api/client'
+import { ApiError, GENERIC_ERROR } from '@/api/client'
 
 export interface SystemMessage {
   title?: string
   text: string
 }
-
-export const GENERIC_ERROR = 'Qualcosa non ha funzionato. Riprova tra un attimo.'
 
 /**
  * Text of a system error (network, timeout, 5xx; pattern 5.1 of the design system): never about the field's value.

@@ -46,9 +46,9 @@ const label = computed(() => `${props.count} ${props.count === 1 ? 'timbro' : 't
     <div class="stamp-card-head">
       <div>
         <p class="t-big">{{ count }}<span> su {{ required }}</span></p>
-        <p class="stamp-card-missing">{{ full ? 'card piena' : `ne mancano ${missing}` }}</p>
+        <p class="stamp-card-missing">{{ full ? 'card piena' : missing === 1 ? 'ne manca 1' : `ne mancano ${missing}` }}</p>
       </div>
-      <AppChip v-if="full" variant="prize" icon="gift-fill">Al prossimo timbro</AppChip>
+      <AppChip v-if="full" variant="prize" icon="gift-fill">Premio al prossimo timbro</AppChip>
     </div>
     <div v-if="showGrid" class="stamp-grid" :style="{ '--cols': cols }" role="img" :aria-label="label">
       <StampMark v-for="s in slots" :key="s.n" :state="s.state" :index="s.n - 1" :fresh="s.fresh" :delay="s.delay" />

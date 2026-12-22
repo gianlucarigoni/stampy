@@ -122,21 +122,19 @@ onMounted(() => void runVisit())
 
   <div v-else-if="screen.kind === 'card'" class="page-stack">
     <!-- "Fatto?" does not claim the card was added: Google gives no answer to the tap (CONTEXT §4.6). -->
-    <AppAlert v-if="walletTapped" type="info" title="Fatto? Ora chiedi il timbro">
-      Non possiamo sapere se la card è stata aggiunta: controlla in Google Wallet.
-    </AppAlert>
+    <AppAlert v-if="walletTapped" type="info" title="Fatto? Ora richiedi il timbro" />
     <AppCard>
       <p v-if="screen.venueName" class="stamp-card-venue">{{ screen.venueName }}</p>
       <h1 class="page-title">La tua card è pronta</h1>
       <ol class="steps-list visit-steps">
         <li class="step" :class="{ 'step-current': !walletTapped }">
           <span class="step-n" aria-hidden="true">1</span>
-          <span class="step-text">{{ walletTapped ? 'Card salvata in Google Wallet?' : 'Salvala in Google Wallet: è qui che vedrai i tuoi timbri.' }}</span>
+          <span class="step-text">{{ walletTapped ? 'Controlla in Google Wallet che la card ci sia.' : 'Salvala in Google Wallet: è qui che vedrai i tuoi timbri.' }}</span>
           <div class="step-action"><GoogleWalletButton :href="screen.saveUrl" @click="onWalletTap" /></div>
         </li>
         <li class="step" :class="{ 'step-current': walletTapped }">
           <span class="step-n" aria-hidden="true">2</span>
-          <span class="step-text">{{ walletTapped ? 'Chiedi il timbro allo staff.' : 'Poi chiedi il timbro allo staff.' }}</span>
+          <span class="step-text">{{ walletTapped ? 'Richiedi il timbro: lo staff lo conferma.' : 'Poi richiedi il timbro: lo staff lo conferma.' }}</span>
           <div class="step-action">
             <AppButton :variant="walletTapped ? 'primary' : 'secondary'" @click="runVisit(true)">Richiedi il timbro</AppButton>
           </div>
@@ -146,13 +144,13 @@ onMounted(() => void runVisit())
     </AppCard>
   </div>
 
-  <AppEmptyState v-else-if="screen.kind === 'invalid'" title="Questo link non è valido.">
-    Avvicina di nuovo il telefono al tag del locale.
+  <AppEmptyState v-else-if="screen.kind === 'invalid'" title="Link non valido">
+    Per una nuova richiesta avvicina il telefono al tag o inquadra il QR del locale.
     <template #actions><AppButton :to="home">Vai alla pagina iniziale</AppButton></template>
   </AppEmptyState>
 
-  <AppEmptyState v-else-if="screen.kind === 'no-offer'" title="Nessuna offerta attiva">
-    Questo locale non ha un'offerta attiva al momento.
+  <AppEmptyState v-else-if="screen.kind === 'no-offer'" title="Nessuna promozione attiva">
+    Il locale non ha una promozione in corso. Chiedi allo staff.
     <template #actions><AppButton :to="home">Vai alla pagina iniziale</AppButton></template>
   </AppEmptyState>
 

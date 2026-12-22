@@ -53,7 +53,7 @@ const fieldError = ref('')
 // "Wait N min" asked by the server: a tap before it expires says so in a status line instead of a dead button (21 §5.1, 429).
 const waitHint = ref(false)
 // After deleting the account the app lands here: say it worked.
-const notice = ref(route.query.deleted === '1' ? 'Account eliminato. Puoi sempre rientrare con la tua email.' : '')
+const notice = ref(route.query.deleted === '1' ? 'Account eliminato. Se vuoi, puoi crearne uno nuovo accedendo con la tua email.' : '')
 // The current code can no longer be used (expired, or out of attempts): only "new code" is left.
 const codeDead = ref(false)
 
@@ -102,7 +102,7 @@ function showCodeError(err: unknown) {
       codeDead.value = true
       code.value = ''
       resetWait() // a pending "wait before a new code" no longer applies: the backend lets a dead code be replaced at once
-      fieldError.value = 'Codice non valido. Hai finito i tentativi: richiedi un nuovo codice.'
+      fieldError.value = 'Hai finito i tentativi. Richiedi un nuovo codice.'
     } else {
       fieldError.value = `Codice non valido. ${left === 1 ? 'Ultimo tentativo' : `Ti restano ${left} tentativi`}.`
     }
@@ -194,9 +194,9 @@ async function signInWithGoogle(idToken: string) {
     await router.replace(await destinationAfterLogin(route.query.next))
   } catch (err) {
     if (err instanceof ApiError && err.status === 403) error.value = { text: err.message }
-    else if (err instanceof ApiError && err.status === 401) error.value = { text: 'Accesso con Google non riuscito, riprova' }
+    else if (err instanceof ApiError && err.status === 401) error.value = { text: 'Accesso con Google non riuscito. Riprova.' }
     else if (err instanceof ApiError && err.status === 503)
-      error.value = { text: 'Accesso con Google non disponibile: usa il codice via email' }
+      error.value = { text: 'Accesso con Google non disponibile. Usa il codice via email.' }
     else showError(err, 'Controlla la connessione. Se continua, riprova tra poco.')
   } finally {
     googleBusy.value = false
@@ -268,8 +268,7 @@ watch(code, (value) => {
               ref="emailField"
               v-model="email"
               label="Email"
-              hint="Ti mandiamo un codice di 6 cifre."
-              :error="fieldError"
+                  :error="fieldError"
               type="email"
               name="email"
               placeholder="nome@esempio.it"
@@ -287,7 +286,7 @@ watch(code, (value) => {
 
           <p class="login-privacy">
             Usiamo la tua email solo per farti entrare.
-            <a v-if="privacyUrl" :href="privacyUrl" target="_blank" rel="noopener">Leggi l'informativa sulla privacy</a>
+            <a v-if="privacyUrl" :href="privacyUrl" target="_blank" rel="noopener">Leggi l'informativa sulla privacy<span class="visually-hidden"> (si apre in una nuova scheda)</span></a>
           </p>
         </template>
 

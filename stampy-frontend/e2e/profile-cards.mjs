@@ -1,7 +1,7 @@
 // Profile page (B30, F18): one two-face card per venue with the venue's branding (full-color header, the color fading
 // below it); status pill (prize badge when full) and stamps in light slots; the official Wallet link is on the back, reached with the flip control (keyboard and tap) or a
 // horizontal swipe; no back, no control and no swipe without an active promotion; empty state.
-// F27: the «Storico richieste» card only with at least one request as a customer (any role, archived venues included),
+// F27: the «Le tue richieste» card only with at least one request as a customer (any role, archived venues included),
 // a placeholder while loading, nothing on a network error. F36: the skeletons have the height of what replaces them.
 //   E2E_APP_URL=http://localhost:<web port> E2E_DB=<db of the worktree> node e2e/profile-cards.mjs
 import { APP, check, createFixtures, createVenue, finish, newUser, openBrowser, openRequest, pageFor, psql, section, seedRequests, shotsDir } from './lib.mjs'
@@ -176,8 +176,8 @@ try {
     check('the face changes at once', await dark.locator('.brand-card-inner').evaluate((e) => getComputedStyle(e).transform !== 'none'))
   }
 
-  // F27: who sees the «Storico richieste» card. Wait for the placeholder to go before judging an absence.
-  const HISTORY = 'a.app-card-link:has-text("Storico richieste")'
+  // F27: who sees the «Le tue richieste» card. Wait for the placeholder to go before judging an absence.
+  const HISTORY = 'a.app-card-link:has-text("Le tue richieste")'
   const who = [
     { name: 'new user, no requests', user: lonely, visible: false },
     { name: 'customer with requests', user: customer, visible: true },
@@ -229,7 +229,7 @@ try {
       await cardSk.waitFor()
       check('skeletons are busy, no shimmer', (await cardSk.getAttribute('aria-busy')) === 'true' && (await histSk.getAttribute('aria-busy')) === 'true'
         && (await page.locator('.app-skeleton-line').evaluateAll((els) => els.every((e) => getComputedStyle(e).animationName === 'none'))))
-      check('loading is announced', (await page.getByRole('status').filter({ hasText: 'Carico le tue card…' }).count()) === 1)
+      check('loading is announced', (await page.getByRole('status').filter({ hasText: 'Caricamento delle tue card…' }).count()) === 1)
       const [skH, hsH] = [await cardSk.evaluate((e) => e.getBoundingClientRect().height), await histSk.evaluate((e) => e.getBoundingClientRect().height)]
       await page.screenshot({ path: `${shots}/profile-skeleton-${width}-${scheme}.png`, fullPage: true })
       release()

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
-import { ApiError } from '@/api/client'
+import { ApiError, GENERIC_ERROR } from '@/api/client'
 import { confirmRequest, getQueue, rejectRequest, type QueueItem } from '@/api/endpoints'
 import QueueCard, { UNDO_MS, type CardState, type ClosedReason } from '@/components/QueueCard.vue'
 import QueueRow from '@/components/QueueRow.vue'
@@ -137,7 +137,7 @@ async function refresh(): Promise<boolean> {
       forbidden.value = true
       return false
     }
-    pollError.value = err instanceof ApiError && err.status !== 0 ? `Non riesco ad aggiornare la coda (errore ${err.status})` : 'Connessione assente'
+    pollError.value = err instanceof ApiError && err.status !== 0 ? `Il server non risponde (errore ${err.status})` : 'Connessione assente'
     return true // transient: the next round may succeed
   }
 }
@@ -163,7 +163,7 @@ function request(item: QueueItem, action: 'confirm' | 'reject', count = 1) {
               rewardReady: r.stampsCount >= r.stampsRequired,
             },
           }
-          announcement.value = `${item.publicCode}: richiesta approvata${r.rewards > 0 ? `, consegna il premio: ${r.reward}` : ''}.`
+          announcement.value = `${item.publicCode}: richiesta confermata${r.rewards > 0 ? `, consegna il premio: ${r.reward}` : ''}.`
         })
       : rejectRequest(props.venueId, id).then(() => {
           states[id] = { kind: 'done', at: Date.now(), outcome: { kind: 'rejected' } }
@@ -200,8 +200,8 @@ function fail(item: QueueItem, err: unknown) {
   delete states[id]
   errors[id] =
     err instanceof ApiError && err.status === 0
-      ? `${item.publicCode} · Esito non confermato: controlla la coda prima di riprovare.`
-      : `${item.publicCode} · ${err instanceof ApiError ? err.message : 'Errore interno'}`
+      ? `${item.publicCode} · Non sappiamo se è andata a buon fine: controlla la coda prima di riprovare.`
+      : `${item.publicCode} · ${err instanceof ApiError ? err.message : GENERIC_ERROR}`
 }
 
 function undo(id: string) {
@@ -234,7 +234,7 @@ const counter = computed(() => `${live.value.length} in coda`)
 const updatedAt = computed(() => (lastUpdate.value ? formatTime(new Date(lastUpdate.value).toISOString()) : ''))
 
 watch(live, (list) => {
-  document.title = list.length > 0 ? `(${list.length}) Stampy` : 'Stampy'
+  document.title = `${list.length > 0 ? `(${list.length}) ` : ''}Richieste · Stampy`
   setQueueCount(list.length) // «Coda N» in the tablet/desktop header (F39-4)
 })
 
@@ -259,7 +259,6 @@ onUnmounted(() => {
   barObserver?.disconnect()
   document.documentElement.style.removeProperty('--queue-bar-h')
   flush()
-  document.title = 'Stampy'
   setQueueCount(null)
 })
 
@@ -280,8 +279,8 @@ onMounted(async () => {
 </script>
 
 <template>
-  <AppEmptyState v-if="forbidden" icon="warning-circle-fill" title="Non sei autorizzato">
-    Non sei autorizzato a gestire questo locale.
+  <AppEmptyState v-if="forbidden" icon="warning-circle-fill" title="Non puoi gestire questo locale">
+    Scegli uno dei tuoi locali.
     <template #actions>
       <AppButton :to="{ name: 'staff-venues' }">I tuoi locali</AppButton>
     </template>
@@ -304,7 +303,7 @@ onMounted(async () => {
       </AppButton>
       <!-- Tablet/desktop: «Chiudi tutti» sits in the bar, next to «↑ N nuove», on the title's row (Q05): neither changes the
            height of the bar, so the sticky detail below never moves when they appear. -->
-      <AppButton v-if="split && closable.length >= 2" compact variant="secondary" @click="closeAll">Chiudi tutti</AppButton>
+      <AppButton v-if="split && closable.length >= 2" compact variant="secondary" @click="closeAll">Chiudi tutti gli avvisi</AppButton>
     </div>
     <p class="visually-hidden" role="status">{{ announcement }}</p>
 
@@ -324,7 +323,7 @@ onMounted(async () => {
         <p class="mb-0 text-body-secondary"><span class="dot" aria-hidden="true" /> In ascolto · aggiornato alle {{ updatedAt }}</p>
       </section>
 
-      <AppButton v-if="!split && closable.length >= 2" compact variant="secondary" class="mb-3" @click="closeAll">Chiudi tutti</AppButton>
+      <AppButton v-if="!split && closable.length >= 2" compact variant="secondary" class="mb-3" @click="closeAll">Chiudi tutti gli avvisi</AppButton>
 
       <div class="queue-layout" :class="{ 'is-split': split }">
         <ul v-if="split" ref="rows" class="queue-rows" aria-label="Richieste in coda">
@@ -362,7 +361,7 @@ onMounted(async () => {
           </div>
           <div v-if="split && !selected" ref="placeholder" class="queue-none" tabindex="-1">
             <p class="fw-bold mb-1">Nessuna richiesta selezionata</p>
-            <p class="mb-0">Tocca una richiesta nella lista.</p>
+            <p class="mb-0">Scegli una richiesta dalla lista.</p>
           </div>
         </section>
       </div>

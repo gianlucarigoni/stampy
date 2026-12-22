@@ -77,8 +77,8 @@ try {
     check('visit: code in groups', (await page.locator('.public-code span').count()) === 2)
     await audit(page, 'visit')
     await page.locator('a.wallet-button').click()
-    await page.getByText('Fatto? Ora chiedi il timbro').waitFor()
-    check('return from Wallet: does not claim the card was added', (await page.getByText(/card è stata aggiunta:/).count()) === 1 && (await page.getByText(/aggiunta a Google Wallet|card aggiunta/i).count()) === 0)
+    await page.getByText('Fatto? Ora richiedi il timbro').waitFor()
+    check('return from Wallet: does not claim the card was added', (await page.getByText('Controlla in Google Wallet che la card ci sia.').count()) === 1 && (await page.getByText(/aggiunta a Google Wallet|card aggiunta/i).count()) === 0)
     await audit(page, 'visit after Wallet')
 
     // F23: "Richiedi di nuovo" only when /r/:id was entered from the visit flow (router state): a reload keeps it,
@@ -103,7 +103,7 @@ try {
     const tab = await pageFor(browser, visitor.token, VIEWPORT)
     await tab.goto(`${APP}/r/${reqId}`)
     await tab.getByText('Richiesta non confermata').waitFor()
-    check('same request in a new tab: no "Richiedi di nuovo"', (await tab.getByRole('button', { name: 'Richiedi di nuovo' }).count()) === 0 && (await tab.getByText('Avvicina di nuovo il telefono al tag del locale').count()) === 1)
+    check('same request in a new tab: no "Richiedi di nuovo"', (await tab.getByRole('button', { name: 'Richiedi di nuovo' }).count()) === 0 && (await tab.getByText('Per una nuova richiesta avvicina il telefono al tag o inquadra il QR del locale.').count()) === 1)
     await tab.context().close()
     await vpage.getByRole('button', { name: 'Richiedi di nuovo' }).click()
     await vpage.waitForURL(`**/v/${fx.venueId}`)
@@ -111,7 +111,7 @@ try {
     await vpage.context().close()
 
     await page.goto(`${APP}/v/00000000-0000-0000-0000-000000000000`)
-    await page.getByText('Questo link non è valido.').waitFor()
+    await page.getByText('Link non valido').waitFor()
     check('bad link: always a way out', (await page.getByRole('link', { name: 'Vai alla pagina iniziale' }).count()) === 1)
     await audit(page, 'bad link')
 
@@ -125,7 +125,7 @@ try {
       return Math.round(b.width) === 44 && Math.round(b.height) === 44 && !document.querySelector('#display-name') && !/Elimina/.test(document.body.innerText)
     }))
     await page.locator('.profile-history-skeleton').waitFor({ state: 'detached' })
-    check('profile: a card but no requests, so no «Storico richieste» (F27)', (await page.getByText('Storico richieste').count()) === 0)
+    check('profile: a card but no requests, so no «Le tue richieste» (F27)', (await page.getByText('Le tue richieste').count()) === 0)
     await audit(page, 'profile')
     await pencil.click()
     await page.getByRole('dialog', { name: 'Modifica nome' }).waitFor()

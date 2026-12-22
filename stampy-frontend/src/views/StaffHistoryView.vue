@@ -45,7 +45,7 @@ const operatorFilter = computed<OperatorFilter>(() => {
 
 <template>
   <section v-if="forbidden" class="card card-body">
-    <AppAlert type="error">Non sei autorizzato a gestire questo locale.</AppAlert>
+    <AppAlert type="error" title="Non puoi gestire questo locale">Scegli uno dei tuoi locali.</AppAlert>
     <RouterLink :to="{ name: 'staff-venues' }">I tuoi locali</RouterLink>
   </section>
   <RequestHistory

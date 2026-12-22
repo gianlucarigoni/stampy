@@ -10,6 +10,8 @@ declare module 'vue-router' {
     // forms), `list` 720 px (history, D39 a), `venues` 560 px (venue list), `wide` up to 1100 px of content (staff queue,
     // D35: set by F13-2 together with the two-column queue). Below 48em every page keeps the phone column.
     width?: 'col' | 'list' | 'venues' | 'wide'
+    /** Name of the page in the tab title, "{title} · Stampy" (F31). The staff queue adds its "(N)" by itself. */
+    title?: string
   }
 }
 
@@ -20,11 +22,13 @@ const router = createRouter({
     {
       path: '/login',
       name: 'login',
+      meta: { title: 'Accedi' },
       component: () => import('@/components/EmailLogin.vue'),
     },
     {
       path: '/session-error',
       name: 'session-error',
+      meta: { title: 'Connessione non riuscita' },
       component: () => import('@/views/SessionErrorView.vue'),
     },
     {
@@ -38,65 +42,72 @@ const router = createRouter({
         {
           path: 'v/:venueId',
           name: 'visit',
+          meta: { title: 'La tua card' },
           component: () => import('@/views/CustomerVisitView.vue'),
           props: true,
         },
         {
           path: 'r/:requestId',
           name: 'request',
+          meta: { title: 'La tua richiesta' },
           component: () => import('@/views/CustomerRequestView.vue'),
           props: true,
         },
         {
           path: 'profile',
           name: 'profile',
+          meta: { title: 'Profilo' },
           component: () => import('@/views/ProfileView.vue'),
         },
         {
           path: 'settings',
           name: 'settings',
+          meta: { title: 'Impostazioni' },
           component: () => import('@/views/SettingsView.vue'),
         },
         {
           path: 'name',
           name: 'display-name',
+          meta: { title: 'Il tuo nome' },
           component: () => import('@/views/DisplayNameView.vue'),
         },
         {
           path: 'history',
           name: 'history',
           component: () => import('@/views/CustomerHistoryView.vue'),
-          meta: { width: 'list' },
+          meta: { title: 'Le tue richieste', width: 'list' },
         },
         {
           path: 'account/delete',
           name: 'delete-account',
+          meta: { title: 'Elimina account' },
           component: () => import('@/views/DeleteAccountView.vue'),
         },
         {
           path: 'scan',
           name: 'no-venue',
+          meta: { title: 'Benvenuto' },
           component: () => import('@/views/NoVenueView.vue'),
         },
         {
           path: 'staff',
           name: 'staff-venues',
           component: () => import('@/views/StaffVenuesView.vue'),
-          meta: { width: 'venues' },
+          meta: { title: 'I tuoi locali', width: 'venues' },
         },
         {
           path: 'staff/:venueId',
           name: 'staff-queue',
           component: () => import('@/views/StaffQueueView.vue'),
           props: true,
-          meta: { width: 'wide' },
+          meta: { title: 'Richieste', width: 'wide' },
         },
         {
           path: 'staff/:venueId/history',
           name: 'staff-history',
           component: () => import('@/views/StaffHistoryView.vue'),
           props: true,
-          meta: { width: 'list' },
+          meta: { title: 'Storico locale', width: 'list' },
         },
       ],
     },
@@ -108,6 +119,7 @@ const router = createRouter({
     {
       path: '/:pathMatch(.*)*',
       name: 'not-found',
+      meta: { title: 'Pagina non trovata' },
       component: () => import('@/views/NotFoundView.vue'),
     },
   ],
@@ -141,6 +153,8 @@ router.beforeEach(async (to) => {
 
 // Screen readers get no page load in a SPA: after each navigation focus moves to <main>.
 router.afterEach(async (to, from) => {
+  // A query change (history filters) keeps the page, so also its title.
+  if (to.path !== from.path || from.matched.length === 0) document.title = to.meta.title ? `${to.meta.title} · Stampy` : 'Stampy'
   if (from.matched.length === 0 || to.path === from.path) return
   await nextTick()
   document.querySelector<HTMLElement>('main')?.focus({ preventScroll: true })

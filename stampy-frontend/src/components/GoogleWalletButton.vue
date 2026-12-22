@@ -10,7 +10,7 @@ const emit = defineEmits<{ click: [] }>()
 </script>
 
 <template>
-  <a class="wallet-button" :href="href" target="_blank" rel="noopener noreferrer" aria-label="Aggiungi a Google Wallet" @click="emit('click')">
+  <a class="wallet-button" :href="href" target="_blank" rel="noopener noreferrer" aria-label="Aggiungi a Google Wallet (si apre in una nuova scheda)" @click="emit('click')">
     <img src="/google-wallet/add-to-google-wallet-it.svg" alt="" width="319" height="50" />
   </a>
 </template>

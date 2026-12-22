@@ -65,7 +65,7 @@ const cardsLoading = computed(() => cards.value === null && !cardsError.value)
     <EditNameDialog :open="editing" @close="onNameClosed" />
 
     <!-- Only the user's own requests as a customer: a venue's history stays in the staff menu. -->
-    <AppCard v-if="hasHistory" :to="{ name: 'history' }"><span class="fw-semibold">Storico richieste</span></AppCard>
+    <AppCard v-if="hasHistory" :to="{ name: 'history' }"><span class="fw-semibold">Le tue richieste</span></AppCard>
     <div v-else-if="hasHistory === null" class="card app-card profile-history-skeleton" aria-busy="true">
       <span class="app-skeleton-line" style="width: 50%; height: 1.125rem" />
     </div>
@@ -87,7 +87,7 @@ const cardsLoading = computed(() => cards.value === null && !cardsError.value)
           <span v-for="n in 10" :key="n" class="brand-card-slot" />
         </div>
       </div>
-      <span class="visually-hidden" role="status">Carico le tue card…</span>
+      <span class="visually-hidden" role="status">Caricamento delle tue card…</span>
     </div>
     <AppCard v-else-if="cardsError">
       <div class="page-stack">
@@ -96,7 +96,7 @@ const cardsLoading = computed(() => cards.value === null && !cardsError.value)
       </div>
     </AppCard>
     <AppEmptyState v-else-if="cards && cards.length === 0" title="Non hai ancora card" :heading-level="2">
-      Avvicina il telefono al tag di un locale per avere la tua prima card.
+      Per averne una avvicina il telefono al tag o inquadra il QR di un locale.
       <template #actions><AppButton variant="secondary" :to="{ name: 'no-venue' }">Vai alla pagina iniziale</AppButton></template>
     </AppEmptyState>
     <BrandCard v-for="c in cards ?? []" :key="c.venueId" :card="c" />

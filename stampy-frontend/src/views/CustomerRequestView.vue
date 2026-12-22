@@ -137,13 +137,13 @@ onMounted(load)
         <AppChip><i class="dotlive pulse" aria-hidden="true" />In attesa</AppChip>
         <AppChip variant="warn" icon="clock">{{ expiryText }}</AppChip>
       </div>
-      <p class="t-lede mb-0" style="font-size: 0.9375rem">La richiesta resta valida solo per pochi minuti: se scade potrai rifarla.</p>
+      <p class="t-lede mb-0" style="font-size: 0.9375rem">La richiesta resta valida solo per pochi minuti. Se scade, potrai rifarla.</p>
     </div>
     <PromotionNotice v-if="screen.balance.promotionChanged" variant="customer" />
     <StampCard :count="screen.balance.stampsCount" :required="screen.balance.stampsRequired" :venue-name="screen.balance.venueName">
       <div v-if="screen.balance.stampsCount >= screen.balance.stampsRequired" class="mt-3">
         <AppAlert type="prize" :title="`Premio disponibile${screen.balance.rewardName ? `: ${screen.balance.rewardName}` : ''}`">
-          Il prossimo prodotto è gratis: mostra questa schermata al personale.
+          Lo staff te lo consegna quando conferma questa richiesta.
         </AppAlert>
       </div>
       <p class="code-line">Codice card: <CodeText :code="screen.balance.publicCode" large /></p>
@@ -155,7 +155,7 @@ onMounted(load)
     <div class="page-stack">
       <p v-if="closed.venueName" class="stamp-card-venue mb-0">{{ closed.venueName }}</p>
       <AppAlert v-if="redeemed > 0" type="prize" class="mb-0" :title="`${redeemed > 1 ? `${redeemed} premi riscattati` : 'Premio riscattato'}${rewardName(closed) ? `: ${rewardName(closed)}` : ''}`" />
-      <AppAlert type="success" class="mb-0" title="Richiesta approvata">
+      <AppAlert type="success" class="mb-0" title="Richiesta confermata">
         <span v-if="(closed.stampsAdded ?? 0) > 0" class="plus-line"><em>+{{ closed.stampsAdded }}</em> {{ closed.stampsAdded === 1 ? 'timbro' : 'timbri' }}</span>
       </AppAlert>
     </div>
@@ -169,7 +169,7 @@ onMounted(load)
       <AppAlert v-if="redeemed > 0" type="prize" class="mb-0" :title="`${redeemed > 1 ? `${redeemed} premi riscattati` : 'Premio riscattato'}${rewardName(closed) ? `: ${rewardName(closed)}` : ''}`">
         Lo staff lo sa già: ti consegna il premio.
       </AppAlert>
-      <AppAlert type="success" class="mb-0" title="Richiesta approvata">
+      <AppAlert type="success" class="mb-0" title="Richiesta confermata">
         <span v-if="(closed.stampsAdded ?? 0) > 0" class="plus-line"><em>+{{ closed.stampsAdded }}</em> {{ closed.stampsAdded === 1 ? 'timbro' : 'timbri' }}</span>
       </AppAlert>
       <!-- Desktop only (display: none below 992): the same code the card shows on the phone and the tablet. -->
@@ -186,7 +186,7 @@ onMounted(load)
     >
       <div v-if="closed.stampsCount >= closed.stampsRequired" class="mt-3">
         <AppAlert type="prize" :title="`Premio disponibile${closed.rewardName ? `: ${closed.rewardName}` : ''}`">
-          Il prossimo timbro dà il premio.
+          Lo riceverai alla prossima richiesta confermata.
         </AppAlert>
       </div>
       <p class="code-line request-code-in">Codice card: <CodeText :code="closed.publicCode" /></p>
@@ -201,13 +201,12 @@ onMounted(load)
       </AppAlert>
       <p class="code-line" style="margin: 0">Codice card: <CodeText :code="closed.publicCode" /></p>
       <AppButton v-if="venueId" icon="arrow-clockwise" @click="askAgain">Richiedi di nuovo</AppButton>
-      <p v-else-if="fromHistory" class="t-lede mb-0">Per una nuova richiesta avvicina il telefono al tag o inquadra il QR.</p>
-      <p v-else class="t-lede mb-0">Avvicina di nuovo il telefono al tag del locale per fare una nuova richiesta.</p>
+      <p v-else class="t-lede mb-0">Per una nuova richiesta avvicina il telefono al tag o inquadra il QR del locale.</p>
     </div>
   </AppCard>
 
   <AppEmptyState v-else-if="screen.kind === 'not-found'" title="Richiesta non trovata">
-    Avvicina di nuovo il telefono al tag del locale per fare una nuova richiesta.
+    Per una nuova richiesta avvicina il telefono al tag o inquadra il QR del locale.
     <template #actions><AppButton :to="{ name: 'no-venue' }">Vai alla pagina iniziale</AppButton></template>
   </AppEmptyState>
 

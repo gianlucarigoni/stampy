@@ -47,7 +47,7 @@ const STATUSES: RequestStatus[] = ['approved', 'rejected', 'expired', 'pending']
 type Outcome = RequestStatus | 'reward'
 const OUTCOMES: Outcome[] = ['approved', 'reward', 'rejected', 'expired', 'pending']
 const STATUS_FILTER_TEXT: Record<Outcome, string> = {
-  approved: 'Approvate',
+  approved: 'Confermate',
   reward: 'Premio',
   rejected: 'Non confermate',
   expired: 'Scadute',
@@ -209,7 +209,7 @@ const MAX_RESTORED_PAGES = 10 // a bound on the requests a Back can cause
 let returnTo: string | null =
   props.audience === 'customer' ? (FORWARD_REQUEST.exec(String(window.history.state?.forward ?? ''))?.[1] ?? null) : null
 let restorePages = returnTo ? Math.min(Math.max(Math.trunc(Number(window.history.state?.[PAGES_KEY])) || 1, 1), MAX_RESTORED_PAGES) : 1
-const pages = ref(0) // pages on screen (first + «Carica altri»)
+const pages = ref(0) // pages on screen (first + «Carica altre»)
 
 // F50: staff rows that were approved or rejected open in place with who handled them and when. Several can stay open
 // (closing one by itself would move the list under the finger); a new first page (filters, retry) closes them all.
@@ -232,7 +232,7 @@ async function focusReturnedRow() {
   listEl.value?.querySelector<HTMLElement>(`a[data-request="${CSS.escape(decodeURIComponent(id))}"]`)?.focus()
 }
 
-let appliedFilters: Filters = { ...EMPTY } // the filters of the rows on screen: "Carica altri" reuses them
+let appliedFilters: Filters = { ...EMPTY } // the filters of the rows on screen: "Carica altre" reuses them
 const now = ref(new Date())
 
 // Only the latest request may write its result (rapid changes, back/forward). A new first page cancels a pending one.
@@ -359,7 +359,7 @@ watch(
   { deep: true },
 )
 
-// Leaving "Approvate": the Timbri fields go away, so do their values and their error (no message, the field is gone).
+// Leaving "Confermate": the Timbri fields go away, so do their values and their error (no message, the field is gone).
 watch(
   () => form.status,
   (status) => {
@@ -426,7 +426,7 @@ const chips = computed(() => {
     out.push({ id: 'operatorId', label: `Gestita da: ${operatorName(a.operatorId)}`, clear: ['operatorId'] })
   }
   if (a.venueId) {
-    out.push({ id: 'venueId', label: `Locale: ${venues.value.find((v) => v.venueId === a.venueId)?.venueName ?? 'scelto'}`, clear: ['venueId'] })
+    out.push({ id: 'venueId', label: `Locale: ${venues.value.find((v) => v.venueId === a.venueId)?.venueName ?? 'selezionato'}`, clear: ['venueId'] })
   }
   if (a.minStamps || a.maxStamps) {
     const label = a.minStamps && a.maxStamps ? `da ${a.minStamps} a ${a.maxStamps}` : a.minStamps ? `almeno ${a.minStamps}` : `al massimo ${a.maxStamps}`
@@ -489,7 +489,7 @@ const isPrize = (i: HistoryItem) => i.status === 'approved' && (i.rewardsRedeeme
 
 // Customer rows are links to /r/:id (F23); the link's name says the whole row, the visible parts are hidden from it.
 const OUTCOME_TEXT: Record<RequestStatus, string> = {
-  approved: 'Richiesta approvata',
+  approved: 'Richiesta confermata',
   rejected: 'Richiesta non confermata',
   expired: 'Richiesta scaduta',
   pending: 'Richiesta in attesa',
@@ -521,7 +521,7 @@ function detail(i: HistoryItem): { text: string; prize?: boolean }[] {
   return parts
 }
 
-// Esito menu: "Tutti" + every outcome ("Premio" right after "Approvate": one choice, so they are alternatives).
+// Esito menu: "Tutti" + every outcome ("Premio" right after "Confermate": one choice, so they are alternatives).
 const statusOptions = computed(() => [{ value: '', label: 'Tutti' }, ...OUTCOMES.map((s) => ({ value: s, label: STATUS_FILTER_TEXT[s] }))])
 const venueOptions = computed(() => [{ value: '', label: 'Tutti i locali' }, ...venues.value.map((v) => ({ value: v.venueId, label: v.venueName }))])
 
@@ -558,7 +558,7 @@ const emptyFilteredText = computed(() =>
     ? 'Nessuna richiesta gestita da te con questi filtri.'
     : applied.value.status === 'reward'
       ? 'Nessuna richiesta con premio per questi filtri.'
-      : 'Nessun risultato con questi filtri.',
+      : 'Prova a cambiare o togliere qualche filtro.',
 )
 
 const countText = computed(() => (total.value === 1 ? '1 richiesta' : `${total.value} richieste`))
@@ -607,7 +607,7 @@ const showVenueFilter = computed(() => props.audience === 'customer' && venues.v
       <AppSelect v-if="operatorFilter?.status === 'ready'" v-model="form.operatorId" id="h-operator" class="hist-f-operator" label="Gestita da" :options="operatorOptions" />
       <div v-else-if="operatorFilter?.status === 'loading'" class="hist-f-operator" aria-busy="true">
         <span class="form-label">Gestita da</span>
-        <p class="hist-operator-loading" role="status">Carico…</p>
+        <p class="hist-operator-loading" role="status">Caricamento…</p>
       </div>
       <div v-else-if="operatorFilter?.status === 'error'" class="hist-f-operator">
         <span class="form-label">Gestita da</span>
@@ -621,8 +621,8 @@ const showVenueFilter = computed(() => props.audience === 'customer' && venues.v
       <fieldset v-if="statusHasStamps(form.status)" class="hist-f-stamps">
         <legend class="form-label">Timbri</legend>
         <div class="hist-pair">
-          <AppField v-model="form.minStamps" id="h-min" label="Min" inline no-reserve type="text" inputmode="numeric" autocomplete="off" :invalid="errors.minStamps" :aria-describedby="errors.stamps ? 'h-stamps-msg' : undefined" />
-          <AppField v-model="form.maxStamps" id="h-max" label="Max" inline no-reserve type="text" inputmode="numeric" autocomplete="off" :invalid="errors.maxStamps" :aria-describedby="errors.stamps ? 'h-stamps-msg' : undefined" />
+          <AppField v-model="form.minStamps" id="h-min" label="Min" aria-label="Timbri, minimo" inline no-reserve type="text" inputmode="numeric" autocomplete="off" :invalid="errors.minStamps" :aria-describedby="errors.stamps ? 'h-stamps-msg' : undefined" />
+          <AppField v-model="form.maxStamps" id="h-max" label="Max" aria-label="Timbri, massimo" inline no-reserve type="text" inputmode="numeric" autocomplete="off" :invalid="errors.maxStamps" :aria-describedby="errors.stamps ? 'h-stamps-msg' : undefined" />
         </div>
         <div v-if="errors.stamps" id="h-stamps-msg" class="app-field-msg is-error">
           <AppIcon name="warning-circle-fill" :size="18" />
@@ -632,8 +632,8 @@ const showVenueFilter = computed(() => props.audience === 'customer' && venues.v
       <fieldset class="hist-f-period">
         <legend class="form-label">Periodo</legend>
         <div class="hist-pair">
-          <AppDatePicker v-model="form.from" id="h-from" label="Dal" :max="form.to || today" :invalid="errors.from" :describedby="errors.period ? 'h-period-msg' : undefined" />
-          <AppDatePicker v-model="form.to" id="h-to" label="Al" :min="form.from || undefined" :max="today" :invalid="errors.to" :describedby="errors.period ? 'h-period-msg' : undefined" />
+          <AppDatePicker v-model="form.from" id="h-from" label="Dal" group="Periodo" :max="form.to || today" :invalid="errors.from" :describedby="errors.period ? 'h-period-msg' : undefined" />
+          <AppDatePicker v-model="form.to" id="h-to" label="Al" group="Periodo" :min="form.from || undefined" :max="today" :invalid="errors.to" :describedby="errors.period ? 'h-period-msg' : undefined" />
         </div>
         <div v-if="errors.period" id="h-period-msg" class="app-field-msg is-error">
           <AppIcon name="warning-circle-fill" :size="18" />
@@ -696,7 +696,7 @@ const showVenueFilter = computed(() => props.audience === 'customer' && venues.v
         <template #actions><AppButton variant="secondary" @click="reset">Azzera filtri</AppButton></template>
       </AppEmptyState>
       <AppEmptyState v-else icon="clock-counter-clockwise" :title="audience === 'customer' ? 'Non hai ancora richieste' : 'Nessuna richiesta'" :heading-level="2">
-        {{ audience === 'customer' ? 'Quando chiedi un timbro, la vedrai qui.' : 'Le richieste di timbro del locale compariranno qui.' }}
+        {{ audience === 'customer' ? 'Quando richiedi un timbro, la richiesta comparirà qui.' : 'Le richieste di timbro del locale compariranno qui.' }}
         <template #actions><AppButton :to="homeTo">{{ homeLabel }}</AppButton></template>
       </AppEmptyState>
     </template>
@@ -759,7 +759,7 @@ const showVenueFilter = computed(() => props.audience === 'customer' && venues.v
 
       <div class="hist-more">
         <AppAlert v-if="moreError" type="error">Non siamo riusciti a caricare altre richieste. Controlla la connessione e riprova.</AppAlert>
-        <AppButton v-if="next" variant="secondary" :busy="loadingMore" busy-label="Carico…" @click="loadMore">Carica altri</AppButton>
+        <AppButton v-if="next" variant="secondary" :busy="loadingMore" busy-label="Carico…" @click="loadMore">Carica altre</AppButton>
         <p v-if="total > items.length || next" class="hist-shown" role="status">Mostrate {{ items.length }} di {{ total }}</p>
       </div>
     </div>
